@@ -104,7 +104,7 @@ New, each waiting for usage to ask:
 
 ## Rollout (the decider's steps; listed, not executed)
 
-1. Make the five calls in the spec's "For the decider".
+1. Make the six calls in the spec's "For the decider".
 2. Ack this pull request.
 3. Ack D, E and F in turn.
 4. Give the go-ahead for each live run.
