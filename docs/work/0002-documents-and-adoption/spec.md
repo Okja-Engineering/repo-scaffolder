@@ -37,13 +37,14 @@ Five calls are the decider's. The spec below is written on each recommendation, 
 - **Drafts:** the agent's text for a run, each file at the path it will have in the repository, under `stages/01-ask/output/<name>/drafts/`.
 - **The run's files:** what render writes into the target: every draft, and each foundation file the base doesn't hold. For a new run, every file.
 - **The result:** the tree verify commits: the base's tree with the run's files laid over it. For a new run, the run's files.
+- **Tooling paths:** `bin/`, `tests/`, `.githooks/`, `.claude/hooks/` and `.github/workflows/`, one list in `bin/lib/rules.sh`. A run adds nothing under them (ruling 28), and a path under them is what names a check (rule 2).
 - **Foundation** (amends decision 68): `foundation/` is the fixed part of the product. A produced repository is the foundation rendered, plus the drafts; an adopted one adds the base.
 
 ## 1. The questions, answered
 
 | Question | Answer | Where |
 |---|---|---|
-| 1. Verify from outside | Verify runs no produced code. It judges the run's files by AC39's rules, using the workspace's own libraries, and lists the base's files it left alone as not judged. GitHub half: decider's call 1 | § 4 |
+| 1. Verify from outside | Verify runs no produced code. It judges the run's files, and the `CLAUDE.md` and `AGENTS.md` pair when either is one, by AC39's rules, using the workspace's own libraries, and lists the base's files it left alone as not judged. GitHub half: decider's call 1 | § 4 |
 | 2. The workspace's checks | Their libraries and suites move into the workspace's `bin/lib/` and `tests/` (decision 245) | § 6 |
 | 3. The principles prompt | `stages/01-ask/references/principles.md`, drawn from the upstream AI-native SDLC process in words only (decision 247) | AC34 |
 | 4. The agent's text | Drafts, recorded by `confirm` and placed by render. Who writes: decider's call 2 | § 3 |
@@ -56,7 +57,7 @@ Five calls are the decider's. The spec below is written on each recommendation, 
 
 ## 2. The foundation
 
-- **AC32** **What it holds** (rulings 28, 29; decision 249). `foundation/` holds exactly `AGENTS.md.tmpl`, `CLAUDE.md`, `README.md.tmpl`, `CONTRIBUTING.md`, `GOVERNANCE.md.tmpl`, `CODE_OF_CONDUCT.md.tmpl`, `SECURITY.md`, `CHANGELOG.md`, `LICENSE.apache-2.0`, `LICENSE.none.tmpl`, `docs/adr/README.md` and `docs/adr/template.md`. It holds no `bin/`, `tests/`, `.githooks/`, `docs/templates/`, `docs/rfcs/` or `docs/work/`, and no file names a command the repository lacks. The four documents come from the drafts, not the foundation. *`tests/m1.sh`: a new run's target holds exactly these paths, rendered, and the four documents.*
+- **AC32** **What it holds** (rulings 28, 29; decision 249). `foundation/` holds exactly `AGENTS.md.tmpl`, `CLAUDE.md`, `README.md.tmpl`, `CONTRIBUTING.md`, `GOVERNANCE.md.tmpl`, `CODE_OF_CONDUCT.md.tmpl`, `SECURITY.md`, `CHANGELOG.md`, `LICENSE.apache-2.0`, `LICENSE.none.tmpl`, `docs/adr/README.md` and `docs/adr/template.md`. It holds nothing under a tooling path, and no `docs/templates/`, `docs/rfcs/` or `docs/work/`. No file names, in code, a tooling path the repository lacks (AC39's rule 6). The four documents come from the drafts, not the foundation. *`tests/m1.sh`: a new run's target holds exactly these paths, rendered, and the four documents, and verify's rules pass on it.*
 - **AC33** **What a change needs** (measure 3; question 8). The produced `CONTRIBUTING.md` § Which change needs what has four rows:
   - a doc fix, a refactor that keeps behaviour, or tests alone: a pull request;
   - a bug fix: an issue stating the intent and how it will be checked, a failing test, then a pull request with the evidence;
@@ -79,9 +80,10 @@ Five calls are the decider's. The spec below is written on each recommendation, 
 - **AC35** **Recorded with the answers.** The agent writes its text only under the run's `drafts/`. Scripts do every other write, which amends decision 56 and ruling 15's reading in `docs/workflow.md` for that one folder. `bin/ask confirm NAME --by WHO` walks and fingerprints `drafts/` as render does its target (AC10's walk, under hermetic git) and records the tree id in `confirmed.md` beside the answers' blob id. It refuses, writing nothing:
   - no `drafts/`;
   - a draft that isn't a regular file of mode 100644;
-  - a path render's name rules refuse (AC9), or `LICENSE`, which the answers choose;
+  - a path render's name rules refuse (AC9);
+  - a path under a tooling path, since a run adds no tooling (ruling 28), or a path a `select` field selects, such as `LICENSE`, which the answers choose;
   - a draft holding a token shape from `bin/lib/secrets.sh`;
-  - any of `docs/01-intent.md`, `docs/02-principles.md`, `docs/03-spec.md` and `docs/04-plan.md` that neither the drafts nor, adopting, the base holds.
+  - any of `docs/01-intent.md`, `docs/02-principles.md`, `docs/03-spec.md` and `docs/04-plan.md` missing from the drafts. The agent drafts all four on every run (ruling 32), adopting too, from the base's own where it has them.
 
   `bin/ask run --redo` keeps `drafts/`, and its confirmation goes as it does today. *`tests/test_ask.sh`, one case per refusal, and a confirm recording the tree id.*
 - **AC36** **Placed by render** (measure 5). `bin/render` refuses drafts whose fingerprint isn't the tree id `confirmed.md` records, routing to confirm again. It writes each draft byte for byte, in place of the foundation's file at that path. A draft isn't a template, so nothing in it is substituted, and AC9's leftover-placeholder refusal reads templates only. `render.md` records the drafts' tree id and, adopting, BASE. AC11 now reads: two renders of one answers file and one drafts tree, and one BASE when adopting, at one commit give the same fingerprint, with the same variations. *`tests/test_render.sh`: a draft edited after confirm, refused; a draft replacing a foundation file; the determinism cases with drafts.*
@@ -90,17 +92,15 @@ Five calls are the decider's. The spec below is written on each recommendation, 
 
 - **AC37** **No produced code runs** (ruling 28, decision 246). `bin/verify` walks and fingerprints the target as today, then judges the result with AC39's rules, using the workspace's libraries. There is no `judge/`, and no produced `bin/check` or `tests/run-all.sh`, so the re-check after the produced run, and its "target changed while verify ran" route, go too. Only when every rule passes does it commit, to `refs/verify/root` as today. A new run gets the root commit `Initial commit`, as today. An adoption gets a commit whose parent is BASE, whose tree is the result, and whose message is `docs: adopt the document set and contribution process`. `verify.md` records each rule's verdict, the run's files it judged, and the base's files it didn't. *`tests/test_verify.sh`: a target with no `bin/check` passing, seen failing first against today's verify; a rerun after a pass committing nothing.*
 - **AC38** **What gates measure 1** (call 1 (a)). Measure 1 is verify passing on the commit publish pushes. Publish pushes only verify's recorded SHA (AC16, AC17), so the pushed commit is the judged one. There's no GitHub half. *`m1` (AC45) for the slices; launch's live runs.*
-- **AC39** **The rules** (measures 1, 2 and 4; they carry AC1's produced half, and TAC10, TAC12 and TAC13, as verify's). Over the run's files:
-  1. `CLAUDE.md` is exactly `@AGENTS.md`, and `AGENTS.md` is at most 80 lines (`agents.sh`);
-  2. each Markdown line holding a `claims` rule word, outside code and headings, names a check (a path the result holds under `bin/`, `.githooks/`, `.claude/hooks/` or `.github/workflows/`) or says it is not enforced (`rules.sh`);
+- **AC39** **The rules** (measures 1, 2 and 4; they carry AC1's produced half, and TAC10, TAC12 and TAC13, as verify's). Each rule reads the result, so a link, a check or a pair member may be a base file; it judges the run's files, and the pair in rule 1. In `bin/lib/judge.sh`, which takes the result and the list of the run's files:
+  1. when either `CLAUDE.md` or `AGENTS.md` is a run file, the pair is judged in the result: `CLAUDE.md` is exactly `@AGENTS.md`, and `AGENTS.md` is at most 80 lines (`agents.sh`). A drafted `AGENTS.md` beside a base `CLAUDE.md` is judged with it, which is reg-corpus's shape;
+  2. each Markdown line holding a `claims` rule word, outside code and headings, names a check (a path the result holds under a tooling path) or says it is not enforced (`rules.sh`);
   3. each line of `AGENTS.md` or `CLAUDE.md` holding a `trace` rule word links `CONTRIBUTING.md`, `GOVERNANCE.md` or one of `docs/01`–`04`;
-  4. every relative link and anchor in the run's Markdown resolves in the result (`links.sh`).
+  4. every relative link and anchor in the run's Markdown resolves in the result (`links.sh`);
+  5. every path the foundation renders, and each of the four documents, is present in the result;
+  6. each code span, and each line of a fenced block, in the run's Markdown that starts with a tooling path names a path the result holds, whether or not the line says "not enforced". So `Run bin/check; not enforced.`, with `bin/check` in code, is refused once `bin/` is gone.
 
-  Over the result:
-
-  5. every path the foundation renders, and each of the four documents, is present.
-
-  A base file the run leaves as it was isn't judged, and `verify.md` lists it. *`test_verify.sh`, per rule, a planted violation refused with no commit, and a legitimate unusual case passed: an `AGENTS.md` of exactly 80 lines; a rule word in a code span, in a fence and in a heading; a base file breaking rules 1–4, left alone, passed and listed.*
+  A base file the run leaves as it was isn't judged, and `verify.md` lists it. *`test_verify.sh`, per rule, a planted violation refused with no commit, and a legitimate unusual case passed: an `AGENTS.md` of exactly 80 lines (rule 1); a rule word in a code span, in a fence and in a heading (rule 2; rule 3's list judges headings); a drafted `AGENTS.md` with a base `CLAUDE.md` of `@AGENTS.md` (rule 1); a base file breaking rules 1–4 and 6, left alone with its pair partner, passed and listed.*
 
 ## 5. Adoption (questions 5 and 6, call 3 (a))
 
@@ -129,7 +129,7 @@ Five calls are the decider's. The spec below is written on each recommendation, 
 
 - **AC45 (measure 1)** *Build, gating each slice PR:* `tests/m1.sh` runs both new-run fixtures, each with fixture drafts in `tests/answers/<fixture>/drafts/`, through ask, confirm, render and verify, then the clone command. From slice F it also runs an adoption fixture, a base the script builds as a local bare repository and serves through the stub `gh`, from `bin/ask adopt` to verify. Each passes, and the clone sits at the recorded SHA with its tree equal to the result. *Launch:* with the decider's go-ahead for each, a live new run of a throwaway repository, and a live adoption of reg-corpus whose pull request the decider reviews; verify passes on each and publish completes. These replace 0001's live run for launch.
 - **AC46 (measure 2)** AC30 holds for every refusal AC35–AC44 adds, with AC39's legitimate unusual cases. The commit-subject cases (revert, merge, reapply, `Initial commit`) wait with the workspace's `commits` check (row 6.1, deferred); verify judges files, not subjects, and its adoption subject is a conventional one.
-- **AC47 (measure 4)** In the workspace, AC4 holds unchanged. In produced and adopted repositories, AC39's rules 2–4, run by verify, gate each slice PR through `m1`.
+- **AC47 (measure 4)** In the workspace, AC4 holds unchanged. In produced and adopted repositories, AC39's rules 2–4 and 6, run by verify, gate each slice PR through `m1`.
 - **AC48 (measure 5)** AC11 and AC12, as AC36 and AC41 extend them, gate each slice PR within each leg (decision 252). No field is run-specific. The commit's time and an adoption commit's parent aren't files. `m5`, across platforms, stays deferred (decision 234).
 - **Measure 3 (launch).** AC31 holds with "or adopt repository Y" added, its produced-repository half graded against the capability path AC33 describes. The decider writes the rubric before the first run.
 - **Measures 6–8:** unchanged.
@@ -156,6 +156,7 @@ Five calls are the decider's. The spec below is written on each recommendation, 
   - that drafts reflect the interview, and that an update keeps the base file's content;
   - that the agent writes nothing outside `drafts/`, since there's no write guard;
   - a base file the run leaves alone (verify lists it);
+  - a command named in plain prose, outside code, or one that isn't a tooling path, such as `make test`: rule 6 reads code spans and fenced lines that start with a tooling path, nothing else;
   - an open `[NEEDS CLARIFICATION]` in a draft;
   - that anyone reviews an adoption's pull request before it merges in the adopted repository.
 
