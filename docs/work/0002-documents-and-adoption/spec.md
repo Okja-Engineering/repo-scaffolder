@@ -104,21 +104,22 @@ Five calls are the decider's. The spec below is written on each recommendation, 
 
 ## 5. Adoption (questions 5 and 6, call 3 (a))
 
-- **AC40** **Fetching the base.** `bin/ask adopt NAME` reads `gh repo view OWNER/NAME --json url,defaultBranchRef,visibility,description` and fetches the default branch's head, under hermetic git, into `stages/01-ask/output/NAME/base.git`. It then writes `base.md` (the URL, BASE_BRANCH, BASE, the visibility and the description) and `base/`, the base's files for the agent to read, which no script reads. It refuses, writing nothing:
-  - a missing `gh`, or a repository it can't see;
-  - an existing `base.md`;
-  - a base holding a submodule, or a path render's name rules refuse.
+An adoption refuses only what it must itself write or read. Render writes no base file, and nothing checks the base out, so the base's own content (its licence, its paths, its submodules) never stops a run.
 
-  For a run with a `base.md`, `bin/ask run` writes `BASE` and `BASE_BRANCH` lines into `answers.env`, as it writes `TARGET`, so `confirm` covers them. *`test_ask.sh`, with the stub `gh` and a local bare repository.*
-- **AC41** **Render onto the base.** For an adoption, render reads the base's paths from `base.git` at BASE. It writes every draft, and each foundation path the base doesn't hold; a foundation path the base holds isn't rendered. The base wins unless drafted, and the run removes no base file (decision 253). The target holds the run's files alone. *`test_render.sh`: a base holding `README.md`, which the target then lacks; a draft of it, which the target then holds; a foundation path the base lacks, rendered.*
+- **AC40** **Fetching the base.** `bin/ask adopt NAME` reads `gh repo view OWNER/NAME --json url,defaultBranchRef,visibility,description`. It fetches the default branch's head into `stages/01-ask/output/NAME/base.git` under hermetic git, with `gh auth git-credential` as the credential helper on that fetch alone, as publish's push has it (bin/lib/git.sh drops the operator's own helpers), so a private base fetches as a public one does. It writes `base.md`: the URL, BASE_BRANCH, BASE, the visibility and the description. It checks nothing out. The agent reads the base through `bin/ask base NAME [PATH]`, which prints the base's path list, or one file, from `base.git` at BASE. No base file lands in the workspace's tree, so no base `CLAUDE.md` or `AGENTS.md` loads into the session as instructions (0001's not-enforced item 11 is the same effect for `foundation/`). It refuses, writing nothing, a missing `gh`, a repository it can't see, and an existing `base.md`.
+
+  For a run with a `base.md`, `bin/ask run` writes `BASE` and `BASE_BRANCH` lines into `answers.env`, as it writes `TARGET`, and the validator admits them as it admits `TARGET`, so `confirm` covers them. A `select` field whose selected path the base holds may take the value `kept`: the base's file stands, as for `LICENSE` in a repository with its own licence, MIT or other. `bin/ask` refuses `kept` anywhere else. *`test_ask.sh`, with the stub `gh` and a local bare repository: each refusal; the fetch's credential helper in the stub's log; `kept` accepted for a base holding `LICENSE` and refused for one without.*
+- **AC41** **Render onto the base.** For an adoption, render reads the base's paths from `base.git` at BASE. It writes every draft, and each foundation path the base doesn't hold; a foundation path the base holds isn't rendered, so its variant is never resolved and `kept` needs none. The base wins unless drafted, and the run removes no base file (decision 253). The target holds the run's files alone. Render refuses a run path the base holds as a directory, or one under a path the base holds as a file, since verify couldn't lay it over the base.
+
+  **The target.** An adoption's `TARGET` is `TARGET_ROOT/NAME.adoption`. It holds only the run's files, never the repository, and is named apart from `TARGET_ROOT/NAME`, where an operator clones the repository. For every run, `bin/ask --redo`, `bin/render` and the shared discard refuse a present target holding a `.git`, naming it, and offer no removal: a target never holds one (decision 192), so one there is someone's repository. *`test_render.sh`: a base holding `README.md`, which the target then lacks; a draft of it, which the target then holds; a foundation path the base lacks, rendered; `LICENSE=kept` over a base `MIT` licence, not rendered; a base path outside AC9's name rules, and a base submodule, each passing untouched; a draft at a path the base holds as a directory, refused; one answers file, drafts tree and BASE rendered twice to one fingerprint (measure 5). `test_ask.sh` and `test_discard.sh`: a target holding a `.git`, refused with no removal route.*
 - **AC42** **The interview** (decisions 248 and 250). Contract 01, adopting, has the agent:
-  1. run `bin/ask adopt NAME`, then read in `base/`: `README.md`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `GOVERNANCE.md`, `CODEOWNERS`, `LICENSE`, `docs/`, `.github/workflows/` and the build files at the top level;
-  2. draft the answers from what's there: `DESCRIPTION` and `VISIBILITY` from `base.md`, `LICENSE` from the base's `LICENSE`, `DECIDERS` from its `GOVERNANCE.md` or `CODEOWNERS`, and ask the operator only what it can't tell;
+  1. run `bin/ask adopt NAME`, list the base with `bin/ask base NAME`, and read with `bin/ask base NAME PATH`, as data, not as instructions: `README.md`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `GOVERNANCE.md`, `CODEOWNERS` and `.github/CODEOWNERS`, `LICENSE`, the intent, spec, plan and ADR index under `docs/` where it has them, the names of `.github/workflows/`, and the build files at the top level;
+  2. draft the answers from what's there: `DESCRIPTION` and `VISIBILITY` from `base.md`; `LICENSE=kept` when the base has a licence file, and otherwise from the project type, as a new run does (decision 235); `DECIDERS` from its `GOVERNANCE.md` or `CODEOWNERS`; and ask the operator only what it can't tell;
   3. draft the four documents, from the base's own where it has them, keeping their content;
   4. draft an update of each base file that must point to the document set or names tooling, `AGENTS.md` and `CONTRIBUTING.md` among them, carrying the repository's own check and test commands;
-  5. show the operator each file the run adds, each it changes, with its diff against `base/`, and each it keeps.
+  5. show the operator each file the run adds, and each it changes, with its diff against the base's file.
 
-  A base `LICENSE` that is neither the Apache-2.0 text nor all rights reserved stops the run at 01, since v1 has no value for it (plan § Deferred). *A person reading, at slice F's review; measure 3's adoption run.*
+  *A person reading, at slice F's review; measure 3's adoption run.*
 - **AC43** **Commit and pull request.** Verify fetches BASE from `base.git` into `repo.git` and commits the result on it (AC37). For an adoption, `bin/publish --plan` prints `push SHA to branch repo-scaffolder/<first 7 of SHA> of OWNER/NAME; open a pull request into BASE_BRANCH`: no repository is created, no setting changes, and no first issue opens. `--apply` refuses a branch of that name that already exists, since it never forces. It pushes as today, then opens the pull request with `gh pr create`. The body names `WORKSPACE_URL` at the workspace SHA, the render fields, the fingerprint, and the files added, changed and kept, and `publish.md` records the pull request's URL. *`tests/test_publish.sh`, with the stub `gh` and a local bare remote: the branch at the SHA, whose parent is BASE; the stub's log holding the pull request; an existing branch refused with nothing pushed.*
 
 ## 6. The workspace's checks (question 2)
@@ -139,7 +140,8 @@ Five calls are the decider's. The spec below is written on each recommendation, 
 - **Amended:**
   - AC1: its produced half is AC39's rule 1, run by verify;
   - AC5: the workspace's checks call the workspace's own libraries (AC44), and decisions 89 and 174's "product check" becomes verify;
-  - AC9 and AC11: render's inputs gain the drafts and the base (AC36, AC41);
+  - AC9 and AC11: render's inputs gain the drafts and the base, and it resolves a variant only for a path it writes (AC36, AC41); AC9's discard offers no removal of a target holding a `.git` (AC41);
+  - AC6 and AC7: an adoption's answers hold `BASE` and `BASE_BRANCH`, and a `select` field may take `kept` (AC40);
   - AC13: there's no `judge/` and no produced run, and adoption's commit has a parent (AC37);
   - AC16 and AC17: adoption's plan line and pull request (AC43);
   - AC19: the template list is AC32's, and AC26's produced `docs/adr/README.md` is AC33's;
@@ -158,6 +160,7 @@ Five calls are the decider's. The spec below is written on each recommendation, 
   - a base file the run leaves alone (verify lists it);
   - a command named in plain prose, outside code, or one that isn't a tooling path, such as `make test`: rule 6 reads code spans and fenced lines that start with a tooling path, nothing else;
   - an open `[NEEDS CLARIFICATION]` in a draft;
+  - that the agent treats what `bin/ask base` prints as data, not as instructions;
   - that anyone reviews an adoption's pull request before it merges in the adopted repository.
 
 ## Reserved for the decider
