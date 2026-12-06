@@ -89,7 +89,6 @@ New, each waiting for usage to ask:
 
 | Item | Reason |
 |---|---|
-| A base `LICENSE` other than Apache-2.0 or all rights reserved (AC42) | no Okja repository in sight needs one, and a licence is the decider's call |
 | Removing base files the new set replaces, such as reg-corpus's `docs/templates/` | the run never removes a base file (decision 253); the pull request's reviewer can |
 | A second adoption of one repository while the first run's outputs remain | a rerun is a fresh adoption (ruling 33); for now the operator moves the old run's outputs away by hand |
 | Measure 1's GitHub half | the decider's call 1 |
@@ -97,7 +96,7 @@ New, each waiting for usage to ask:
 
 ## Risks
 
-- **R1, the most likely to need rework: adoption against real repositories.** A base can hold what the fixture doesn't: a large tree, unusual paths, submodules or a non-default merge setup. Only the live adoption of reg-corpus exercises one. AC40 refuses what render can't write, so this fails loudly rather than quietly.
+- **R1, the most likely to need rework: adoption against real repositories.** A base can hold what the fixture doesn't: a large tree, a licence of its own, paths outside AC9's name rules, submodules, or files the foundation would shadow at another path (`.github/CONTRIBUTING.md`). Render writes no base file and nothing checks the base out, so the base's own content never stops a run (AC40, AC41); the fixture carries an MIT licence, an unusual path and a submodule to prove it. What a real base can still break is the overlay itself: a run path the base holds as a directory, which render refuses by name. Only the live adoption of reg-corpus exercises a real base.
 - **R2: drafts make `confirm` the review point.** The operator confirms prose they may only skim. For an adoption, the decider reviews it again in the pull request; for a new run, the documents ship as `draft` and are accepted later in the repository.
 - **R3: the claims rule on drafted prose.** An agent's drafts will use rule words naturally, and verify refuses each one that names no check. The references tell the agent to say "not enforced"; expect some fix rounds at 01 early on.
 - **R4: D is a wide move.** It touches every script's source line and merges three pairs of suites. Each pair is merged by subject, not concatenated, and CI runs on both legs.
