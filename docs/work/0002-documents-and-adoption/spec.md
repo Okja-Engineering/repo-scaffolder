@@ -6,7 +6,7 @@ What changes in the workspace under 0002's intent, stated so each line can be ch
 
 ## For the decider
 
-Five calls are the decider's. The spec below is written on each recommendation, and each option says what else changes if it's taken instead.
+Six calls are the decider's. The spec below is written on each recommendation, and each option says what else changes if it's taken instead.
 
 1. **Does measure 1 keep a GitHub half?** (question 1)
    - **(a) No, recommended.** Measure 1 is verify passing on the commit publish pushes, which is always verify's recorded SHA. A new repository runs no CI (it ships none), and an adopted one's CI belongs to its owners, who see it on the pull request. Launch's two live runs (§ 7) show publish works against GitHub.
@@ -28,6 +28,10 @@ Five calls are the decider's. The spec below is written on each recommendation, 
    - **(a) Change both at slice F, recommended,** to: "Starts a new repository, or brings an existing one onto the same footing, from a short interview. Answer a few questions about the project (its name, owners, and whether it's open source, will be later, or never will be), and an agent drafts its intent, principles, spec and plan, and renders its README, license, contributing guide, governance and ADR process to fit. Scripts check and commit the result, and it reaches GitHub, as a new repository or a pull request, only after you approve."
    - (b) Keep ruling 26's text until launch, then revisit.
    - (c) The decider writes it.
+6. **Do produced repositories keep RFCs?** (question 8; ruling 10, the decider's, says every repository "is going to have an RFC and ADRs and issue templates")
+   - **(a) No, recommended; approving it reverses ruling 10's RFC part.** Under the document set, a change needing input beyond the maintainers is an ADR proposed in a pull request, which measure 3's capability path already covers, so an RFC is a second way to propose a change to the spec. `docs/rfcs/` and its template leave the foundation (AC32), and `CONTRIBUTING.md`'s table has no RFC row (AC33).
+   - (b) Yes, kept as ruling 10 has it. `docs/rfcs/README.md` stays, its template moves to `docs/rfcs/template.md`, and `CONTRIBUTING.md`'s table gains a row: a change to a contract others depend on, or one needing input beyond the maintainers, is an RFC, whose accepted outcome lands as an ADR. Adds two paths to AC32's list and one row to AC33.
+   - (c) Kept only for repositories that are, or will be, open source, chosen by the project type at 01 like `LICENSE`. Adds a `select`-chosen variant and a second document set to test.
 
 ## Terms
 
@@ -51,13 +55,13 @@ Five calls are the decider's. The spec below is written on each recommendation, 
 | 5. The interview for an existing repository | The agent reads a fetched copy of the base, drafts answers and documents from it and asks what it can't tell (decision 250) | AC42 |
 | 6. Adoption's shape | Decider's call 3. Under (a), the base wins unless drafted, and the run never removes a base file (decision 253) | § 5 |
 | 7. A repository's own tooling | In the agent's drafts of `CONTRIBUTING.md` and `AGENTS.md`, when adopting. No new fields, and a new repository has none to name (decision 248) | AC42 |
-| 8. What stays in the foundation | `docs/templates/` and `docs/rfcs/` go; the ADR template moves into `docs/adr/`; `CONTRIBUTING.md`'s table follows measure 3 (decision 249) | § 2 |
+| 8. What stays in the foundation | `docs/templates/` goes and the ADR template moves into `docs/adr/` (decision 249); whether `docs/rfcs/` stays is decider's call 6; `CONTRIBUTING.md`'s table follows measure 3 | § 2 |
 | 9. This workspace | Decider's call 4 | — |
 | 10. The order | The checks leave the foundation, then the document set lands, then adoption (decision 251) | [plan](plan.md) |
 
 ## 2. The foundation
 
-- **AC32** **What it holds** (rulings 28, 29; decision 249). `foundation/` holds exactly `AGENTS.md.tmpl`, `CLAUDE.md`, `README.md.tmpl`, `CONTRIBUTING.md`, `GOVERNANCE.md.tmpl`, `CODE_OF_CONDUCT.md.tmpl`, `SECURITY.md`, `CHANGELOG.md`, `LICENSE.apache-2.0`, `LICENSE.none.tmpl`, `docs/adr/README.md` and `docs/adr/template.md`. It holds nothing under a tooling path, and no `docs/templates/`, `docs/rfcs/` or `docs/work/`. No file names, in code, a tooling path the repository lacks (AC39's rule 6). The four documents come from the drafts, not the foundation. *`tests/m1.sh`: a new run's target holds exactly these paths, rendered, and the four documents, and verify's rules pass on it.*
+- **AC32** **What it holds** (rulings 28, 29; decision 249; call 6 (a) for `docs/rfcs/`). `foundation/` holds exactly `AGENTS.md.tmpl`, `CLAUDE.md`, `README.md.tmpl`, `CONTRIBUTING.md`, `GOVERNANCE.md.tmpl`, `CODE_OF_CONDUCT.md.tmpl`, `SECURITY.md`, `CHANGELOG.md`, `LICENSE.apache-2.0`, `LICENSE.none.tmpl`, `docs/adr/README.md` and `docs/adr/template.md`. It holds nothing under a tooling path, and no `docs/templates/`, `docs/rfcs/` or `docs/work/`. No file names, in code, a tooling path the repository lacks (AC39's rule 6). The four documents come from the drafts, not the foundation. *`tests/m1.sh`: a new run's target holds exactly these paths, rendered, and the four documents, and verify's rules pass on it.*
 - **AC33** **What a change needs** (measure 3; question 8). The produced `CONTRIBUTING.md` § Which change needs what has four rows:
   - a doc fix, a refactor that keeps behaviour, or tests alone: a pull request;
   - a bug fix: an issue stating the intent and how it will be checked, a failing test, then a pull request with the evidence;
@@ -165,4 +169,4 @@ An adoption refuses only what it must itself write or read. Render writes no bas
 
 ## Reserved for the decider
 
-0001's launch items 1–9 hold. Added: the five calls above; the go-ahead for each live run (AC45); the measure 3 rubric's adoption half.
+0001's launch items 1–9 hold. Added: the six calls above; the go-ahead for each live run (AC45); the measure 3 rubric's adoption half.
