@@ -2,6 +2,8 @@
 
 **Status:** accepted 2026-11-22 by the decider; amended 2026-11-22 under ruling 14 by the chief of staff, and measure 1's gates amended 2026-11-22 by the chief of staff; both accepted by the decider with S1's ack, 2026-11-25 08:46 CST, in chat: "Ack at 1144084". **Decider:** Matthew Van Dusen. **Rests on:** [`research.md`](research.md), [`decisions.md`](decisions.md).
 
+**See also:** [0002's intent](../0002-documents-and-adoption/intent.md), proposed 2026-12-06, which restates this one under rulings 28–35.
+
 ## The problem
 
 Okja intends to run every repository, private or public, like open source, yet none has a repeatable, AI-native contribution practice: the upstream AI-native SDLC process writes one down, but each new repository starts from scratch. The seven earlier public ones, set up by hand, differ:
