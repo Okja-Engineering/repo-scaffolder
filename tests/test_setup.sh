@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# The workspace's bin/setup sets core.hooksPath to .githooks, and a second
-# run changes nothing.
+# The workspace's bin/setup points git at .githooks/, in the repository it
+# belongs to, and a second run changes nothing.
 set -u
 set -o pipefail
 export LC_ALL=C
 TEST_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
-# shellcheck source-path=SCRIPTDIR source=../foundation/tests/lib/assert.sh
-. "$TEST_DIR/../foundation/tests/lib/assert.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/assert.sh
+. "$TEST_DIR/lib/assert.sh"
 # shellcheck source-path=SCRIPTDIR source=fixtures/workspace.sh
 . "$TEST_DIR/fixtures/workspace.sh"
 
@@ -16,9 +16,9 @@ R="$SCRATCH/ws"
 ws_fixture "$R"
 
 out=$(cd / && "$R/bin/setup" 2>&1)
-assert_status 0 "$?" "the first run exits 0"
+assert_status 0 "$?" "bin/setup exits 0"
 assert_eq ".githooks" "$(git -C "$R" config --get core.hooksPath)" \
-  "core.hooksPath is .githooks, set in the workspace even when run from elsewhere"
+  "core.hooksPath is .githooks, in the workspace even when run from elsewhere"
 
 # A second run must not write: with .git read-only, any write would fail.
 before=$(cksum <"$R/.git/config")
@@ -26,10 +26,18 @@ chmod a-w "$R/.git"
 out=$("$R/bin/setup" 2>&1)
 st=$?
 chmod u+w "$R/.git"
-assert_status 0 "$st" "the second run exits 0 without writing"
-assert_eq ".githooks" "$(git -C "$R" config --get core.hooksPath)" "core.hooksPath is still .githooks"
-assert_eq "$before" "$(cksum <"$R/.git/config")" "the second run leaves .git/config as it was"
+assert_status 0 "$st" "a second run exits 0 without writing"
+assert_eq "$before" "$(cksum <"$R/.git/config")" "a second run leaves .git/config as it was"
 assert_contains "$out" "already" "and says nothing needed doing"
+
+git -C "$R" config core.hooksPath /dev/null
+"$R/bin/setup" >/dev/null 2>&1
+assert_eq ".githooks" "$(git -C "$R" config --get core.hooksPath)" "another hooks path is replaced"
+
+mkdir -p "$SCRATCH/nogit/bin"
+cp -p "$R/bin/setup" "$SCRATCH/nogit/bin/setup"
+out=$("$SCRATCH/nogit/bin/setup" 2>&1)
+assert_status 2 "$?" "outside a git repository it exits 2"
 
 # A caller's CDPATH does not move a script off its own directory: run by a
 # relative path, `cd bin` must not resolve through CDPATH.
@@ -45,5 +53,16 @@ printf '[core]\n\thooksPath = .githooks\n' >"$SCRATCH/global.gitconfig"
 out=$(GIT_CONFIG_GLOBAL="$SCRATCH/global.gitconfig" "$R/bin/setup" 2>&1)
 assert_eq ".githooks" "$(git -C "$R" config --local --get core.hooksPath)" \
   "a global core.hooksPath does not stand in for the clone's own"
+
+# Exit 0 means the hooks path in effect where setup runs is .githooks: a
+# worktree's own config overrides the clone's, so setup cannot succeed there.
+git -C "$R" config extensions.worktreeConfig true
+git -C "$R" config --worktree core.hooksPath /dev/null
+out=$("$R/bin/setup" 2>&1)
+assert_status 2 "$?" "a worktree's own core.hooksPath overriding the clone's exits 2"
+assert_contains "$out" "/dev/null" "  and names the value in effect"
+git -C "$R" config --worktree --unset core.hooksPath
+out=$("$R/bin/setup" 2>&1)
+assert_status 0 "$?" "  and with the override gone, setup exits 0"
 
 assert_done

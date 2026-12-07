@@ -9,18 +9,18 @@ set -u
 set -o pipefail
 export LC_ALL=C
 TEST_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
-# shellcheck source-path=SCRIPTDIR source=../foundation/tests/lib/assert.sh
-. "$TEST_DIR/../foundation/tests/lib/assert.sh"
-# shellcheck source-path=SCRIPTDIR source=../foundation/tests/lib/fixture.sh
-. "$TEST_DIR/../foundation/tests/lib/fixture.sh"
-# shellcheck source-path=SCRIPTDIR source=../foundation/bin/lib/tree.sh
-. "$TEST_DIR/../foundation/bin/lib/tree.sh"
-# shellcheck source-path=SCRIPTDIR source=../foundation/bin/lib/links.sh
-. "$TEST_DIR/../foundation/bin/lib/links.sh"
-# shellcheck source-path=SCRIPTDIR source=../foundation/bin/lib/rules.sh
-. "$TEST_DIR/../foundation/bin/lib/rules.sh"
-# shellcheck source-path=SCRIPTDIR source=../foundation/bin/lib/agents.sh
-. "$TEST_DIR/../foundation/bin/lib/agents.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/assert.sh
+. "$TEST_DIR/lib/assert.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/fixture.sh
+. "$TEST_DIR/lib/fixture.sh"
+# shellcheck source-path=SCRIPTDIR source=../bin/lib/tree.sh
+. "$TEST_DIR/../bin/lib/tree.sh"
+# shellcheck source-path=SCRIPTDIR source=../bin/lib/links.sh
+. "$TEST_DIR/../bin/lib/links.sh"
+# shellcheck source-path=SCRIPTDIR source=../bin/lib/rules.sh
+. "$TEST_DIR/../bin/lib/rules.sh"
+# shellcheck source-path=SCRIPTDIR source=../bin/lib/agents.sh
+. "$TEST_DIR/../bin/lib/agents.sh"
 # shellcheck source-path=SCRIPTDIR source=../bin/lib/judge.sh
 . "$TEST_DIR/../bin/lib/judge.sh"
 # shellcheck source-path=SCRIPTDIR source=../bin/lib/answers.sh

@@ -18,7 +18,7 @@
 #                              `claims` a heading is not a sentence, so no
 #                              heading line is judged, ATX or setext: the
 #                              heading rule (decisions 173, 179), shared by
-#                              the product's `claims` and the workspace's.
+#                              verify's rule 2 and the workspace's `claims`.
 #   rules_word TEXT            print the first word of the `trace` list, the
 #                              union of both, that TEXT holds as one line of
 #                              prose; exit 1 when it holds none, above 1

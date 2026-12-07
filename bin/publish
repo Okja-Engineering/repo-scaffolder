@@ -27,8 +27,8 @@ set -o pipefail
 export LC_ALL=C
 here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 ws=$(CDPATH='' cd -- "$here/.." && pwd)
-# shellcheck source-path=SCRIPTDIR source=../foundation/bin/lib/tree.sh
-. "$here/../foundation/bin/lib/tree.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/tree.sh
+. "$here/lib/tree.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/answers.sh
 . "$here/lib/answers.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/git.sh

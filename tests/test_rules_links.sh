@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # rules.sh and links.sh, the Markdown subset the rule checks read, unit by
 # unit. Run without pipefail, as a caller may: a library's reads hold their
-# own statuses (decision 228).
+# own statuses (decision 228). The suite sets pipefail, as every workspace
+# script does, then turns it off once the libraries are sourced.
 set -u
+set -o pipefail
 export LC_ALL=C
 TEST_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 # shellcheck source-path=SCRIPTDIR source=lib/assert.sh
@@ -15,11 +17,13 @@ TEST_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 . "$TEST_DIR/../bin/lib/links.sh"
 # shellcheck source-path=SCRIPTDIR source=../bin/lib/rules.sh
 . "$TEST_DIR/../bin/lib/rules.sh"
+set +o pipefail
 
 SCRATCH=$(mktemp -d)
 trap 'rm -rf "$SCRATCH"' EXIT
 R="$SCRATCH/repo"
 fixture_repo "$R"
+fixture_write "$R/bin/check" "a check, by name"
 fixture_write "$R/docs/rule.md" "Force pushes are refused by [the check](../bin/check)."
 fixture_write "$R/docs/linked.md" "See [the deciders](../GOVERNANCE.md#deciders)."
 fixture_commit "$R" "test: a rule line and an anchored link"
@@ -198,5 +202,21 @@ OUT=$(cd "$R" && rules_claims worktree docs/ top.md)
 assert_contains "$OUT" "claims.md:1:" "rules_claims: bin/ alone names no check"
 assert_contains "$OUT" "claims.md:2:" "rules_claims: a backtick that opens no span names no check"
 assert_not_contains "$OUT" "claims.md:3:" "rules_claims: a span's padding is not part of its path"
+
+# --- rules_tooling: what a code span or fenced line names -----------------------
+fixture_write "$R/tooling.md" 'Run `bin/check` and `tests/gone`; not enforced.
+`bin/` alone names nothing, nor does `` `bin/gone ``.
+```
+bin/gone --list
+```
+    bin/gone, in indented code, is not read.'
+paths=$(cd "$R" && tree_list worktree | sed 's/^[^	]*	//')
+OUT=$(cd "$R" && rules_tooling worktree tooling.md "$paths")
+assert_status 1 "$?" "rules_tooling: a tooling path the tree lacks is refused"
+assert_contains "$OUT" "tooling.md:1: tests/gone names a tooling path" "  in a code span, though its line says not enforced"
+assert_not_contains "$OUT" "bin/check names" "  but not one the tree holds"
+assert_not_contains "$OUT" "tooling.md:2:" "  nor a tooling path alone, or a span that does not start with one"
+assert_contains "$OUT" "tooling.md:4: bin/gone names a tooling path" "  and in a fenced line"
+assert_not_contains "$OUT" "tooling.md:6:" "  but not in indented code"
 
 assert_done

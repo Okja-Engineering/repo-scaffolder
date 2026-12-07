@@ -26,14 +26,14 @@ set -o pipefail
 export LC_ALL=C
 here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 ws=$(CDPATH='' cd -- "$here/.." && pwd)
-# shellcheck source-path=SCRIPTDIR source=../foundation/bin/lib/tree.sh
-. "$here/../foundation/bin/lib/tree.sh"
-# shellcheck source-path=SCRIPTDIR source=../foundation/bin/lib/links.sh
-. "$here/../foundation/bin/lib/links.sh"
-# shellcheck source-path=SCRIPTDIR source=../foundation/bin/lib/rules.sh
-. "$here/../foundation/bin/lib/rules.sh"
-# shellcheck source-path=SCRIPTDIR source=../foundation/bin/lib/agents.sh
-. "$here/../foundation/bin/lib/agents.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/tree.sh
+. "$here/lib/tree.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/links.sh
+. "$here/lib/links.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/rules.sh
+. "$here/lib/rules.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/agents.sh
+. "$here/lib/agents.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/answers.sh
 . "$here/lib/answers.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/discard.sh
@@ -188,6 +188,6 @@ case "$from" in
   *[!A-Za-z0-9/._-]*) from="'${from//$sq/$esc}'" ;;
 esac
 printf 'bin/verify: %s passes; its first commit is %s, on refs/verify/root in %s\n' "$name" "$sha" "$repo"
-printf 'For a working repository, run this with <dir> a new path outside the target, then bin/setup in <dir>:\n'
+printf 'For a working repository, run this with <dir> a new path outside the target:\n'
 printf '  mkdir <dir> && git init --template= --object-format=sha1 -b main <dir> && git -C <dir> config core.autocrlf false && git -C <dir> config core.eol lf && git -C <dir> fetch --no-tags %s refs/verify/root && git -C <dir> checkout -B main %s\n' \
   "$from" "$sha"

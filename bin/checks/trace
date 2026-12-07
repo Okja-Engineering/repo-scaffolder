@@ -4,9 +4,10 @@
 #
 # AC4: TAC12's rule over the workspace's agent files, AGENTS.md, CLAUDE.md,
 # CONTEXT.md and each stage's contract: a line holding a rule word of
-# foundation/bin/lib/rules.sh's `trace` list links docs/workflow.md,
-# CONTRIBUTING.md or GOVERNANCE.md; every relative link and anchor resolves,
-# through foundation/bin/lib/links.sh; and each deny entry in
+# bin/lib/rules.sh's `trace` list links docs/workflow.md, CONTRIBUTING.md or
+# GOVERNANCE.md, judged by rules_trace, which verify's rule 3 also calls;
+# every relative link and anchor resolves, through bin/lib/links.sh; and
+# each deny entry in
 # .claude/settings.json appears in CONTRIBUTING.md § Agent guards. The
 # agent files are the top level's and stages/*/CONTEXT.md, so none lies
 # under foundation/, docs/adr/, docs/work/ or tests/fixtures/.
@@ -14,12 +15,12 @@ set -u
 set -o pipefail
 export LC_ALL=C
 here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
-# shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/tree.sh
-. "$here/../../foundation/bin/lib/tree.sh"
-# shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/links.sh
-. "$here/../../foundation/bin/lib/links.sh"
-# shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/rules.sh
-. "$here/../../foundation/bin/lib/rules.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/tree.sh
+. "$here/../lib/tree.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/links.sh
+. "$here/../lib/links.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/rules.sh
+. "$here/../lib/rules.sh"
 
 SOURCES='docs/workflow.md CONTRIBUTING.md GOVERNANCE.md'
 src=$(tree_source)

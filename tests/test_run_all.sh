@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # The workspace's runner (decision 233) runs the suites of the workspace's
-# tests/ directory, and no others, through the product's runner library, at
-# most RUN_ALL_JOBS at a time, and fails when one of them fails. Its output is
-# a serial run's: each suite's whole, in the suites' order.
+# tests/ directory, and no others, through tests/lib/runner.sh, at most
+# RUN_ALL_JOBS at a time. Its output is a serial run's: each suite's whole,
+# in the suites' order. It must fail when a suite fails, when none ran, and
+# when a suite git tracks did not run: a green runner hiding a red suite is
+# worse than no runner.
 # shellcheck disable=SC2016 # the generated suites' lines expand when they run, not here
 set -u
 set -o pipefail
@@ -12,9 +14,9 @@ export LC_ALL=C
 # tests lens's N1 of S2's third ship gate).
 unset RUN_ALL_JOBS
 TEST_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
-ROOT=$(cd "$TEST_DIR/.." && pwd)
-# shellcheck source-path=SCRIPTDIR source=../foundation/tests/lib/assert.sh
-. "$ROOT/foundation/tests/lib/assert.sh"
+FIXTURES="$TEST_DIR/fixtures/runner"
+# shellcheck source-path=SCRIPTDIR source=lib/assert.sh
+. "$TEST_DIR/lib/assert.sh"
 
 SCRATCH=$(mktemp -d)
 SCRATCH=$(CDPATH='' cd -P -- "$SCRATCH" && pwd -P)
@@ -23,7 +25,7 @@ trap 'chmod -R u+rwx "$SCRATCH" 2>/dev/null; rm -rf "$SCRATCH"' EXIT
 # write_suite FILE NAME: a suite with one passing assertion. The runner
 # gives a suite no arguments, so it finds the assertion library through
 # ASSERT_LIB, never through a path pasted into its source.
-export ASSERT_LIB="$ROOT/foundation/tests/lib/assert.sh"
+export ASSERT_LIB="$TEST_DIR/lib/assert.sh"
 write_suite() {
   printf '%s\n' '#!/usr/bin/env bash' 'set -u' '. "$ASSERT_LIB"' "assert_eq a a '$2'" 'assert_done' >"$1"
 }
@@ -55,27 +57,35 @@ wait_for() {
 }
 export -f wait_for
 
-# A copy of the workspace layout: tests/run-all.sh beside the product library.
+# A copy of the workspace layout: tests/run-all.sh beside its library, and a
+# suite in a fixture directory below it.
 W="$SCRATCH/ws"
-mkdir -p "$W/tests" "$W/foundation/tests/lib"
+mkdir -p "$W/tests/lib" "$W/tests/fixtures"
 cp "$TEST_DIR/run-all.sh" "$W/tests/run-all.sh" 2>/dev/null
-cp "$ROOT/foundation/tests/lib/runner.sh" "$ROOT/foundation/tests/lib/assert.sh" \
-  "$W/foundation/tests/lib/" 2>/dev/null
-cp "$ROOT/foundation/tests/run-all.sh" "$W/foundation/tests/run-all.sh" 2>/dev/null
+cp "$TEST_DIR/lib/runner.sh" "$TEST_DIR/lib/assert.sh" "$W/tests/lib/" 2>/dev/null
 write_suite "$W/tests/test_workspace.sh" workspace
-write_suite "$W/foundation/tests/test_product.sh" product
+write_suite "$W/tests/fixtures/test_fixture.sh" fixture
 RUN_ALL="$W/tests/run-all.sh"
 
 out=$(cd "$SCRATCH" && bash "$RUN_ALL" 2>&1)
 status=$?
 assert_status 0 "$status" "tests/run-all.sh with no argument passes on tests/"
 assert_contains "$out" "$W/tests/test_workspace.sh" "it ran the workspace suite"
-assert_not_contains "$out" "test_product.sh" "it did not run a product suite"
+assert_not_contains "$out" "test_fixture.sh" "it did not run a suite in a fixture directory"
 assert_contains "$out" "1 suites passed" "it counted one suite"
+out=$(cd "$SCRATCH" && CDPATH=.:/nonexistent bash ws/tests/run-all.sh 2>&1)
+assert_status 0 "$?" "run by a relative path under CDPATH it passes"
+assert_contains "$out" "1 suites passed" "  on its own directory"
 
-out=$(bash "$TEST_DIR/run-all.sh" "$ROOT/foundation/tests/fixtures/runner/failing" 2>&1)
+out=$(bash "$TEST_DIR/run-all.sh" "$FIXTURES/failing" 2>&1)
 status=$?
 assert_status 1 "$status" "tests/run-all.sh fails on the failing fixture"
+assert_contains "$out" "FAIL" "  marking the failing suite FAIL"
+assert_contains "$out" "1 of 1 suites failed" "  and saying how many failed"
+out=$(bash "$TEST_DIR/run-all.sh" "$FIXTURES/passing" 2>&1)
+assert_status 0 "$?" "tests/run-all.sh passes the passing fixture"
+assert_contains "$out" "PASS" "  marking the passing suite PASS"
+assert_contains "$out" "1 suites passed" "  and saying how many passed"
 mkdir -p "$SCRATCH/empty"
 out=$(bash "$RUN_ALL" "$SCRATCH/empty" 2>&1)
 assert_status 1 "$?" "a directory holding no suite fails the run"
@@ -207,10 +217,9 @@ start b
 end b
 start c
 end c" "$(cat "$SERIAL_LOG")" "  one at a time"
-serial=$(bash "$W/foundation/tests/run-all.sh" "$D" 2>&1)
-assert_eq "$serial" "$out" "  printing what the product's serial runner prints"
+serial=$out
 out=$(RUN_ALL_JOBS=3 bash "$RUN_ALL" "$D" 2>&1)
-assert_eq "$serial" "$out" "three at a time print the same"
+assert_eq "$serial" "$out" "three at a time print what one at a time prints"
 # Unset, the CPU count, or sysctl's when getconf has none, or else 2.
 mkdir -p "$SCRATCH/stub"
 printf '#!/bin/sh\nexit 1\n' >"$SCRATCH/stub/getconf"
@@ -260,6 +269,111 @@ for bad in 0 00 x -1 ''; do
   assert_status 1 "$?" "RUN_ALL_JOBS='$bad' is refused"
   assert_contains "$out" "RUN_ALL_JOBS must be a whole number above 0" "  and the refusal says so"
 done
+
+# --- a suite with no assertions is a failure -----------------------------------------------
+D="$SCRATCH/silent"
+mkdir -p "$D"
+suite "$D/test_no_assertions.sh" 'assert_done'
+out=$(bash "$RUN_ALL" "$D" 2>&1)
+assert_status 1 "$?" "a suite that ran no assertions fails the run"
+assert_contains "$out" "no assertions ran" "  the suite saying so"
+
+# --- a tracked suite missing from the tree is a failure ------------------------------------
+# Discovery is a glob, and a glob reports whatever is in front of it: deleting
+# a suite would read as a smaller pass. The expectation comes from git.
+REPO="$SCRATCH/repo"
+mkdir "$REPO"
+git -C "$REPO" init -q -b main
+write_suite "$REPO/test_one.sh" one
+write_suite "$REPO/test_two.sh" two
+git -C "$REPO" add -A
+git -C "$REPO" -c user.name=t -c user.email=t@example.invalid commit -q -m 'test: add two suites'
+out=$(bash "$RUN_ALL" "$REPO" 2>&1)
+assert_status 0 "$?" "two tracked suites, both present, pass"
+assert_contains "$out" "2 suites passed" "  and the run counts both"
+rm -f "$REPO/test_two.sh"
+out=$(bash "$RUN_ALL" "$REPO" 2>&1)
+assert_status 1 "$?" "a suite git tracks that did not run fails the run"
+assert_contains "$out" "test_two.sh" "  the refusal naming the missing suite"
+assert_not_contains "$out" "1 suites passed" "  and reporting no smaller pass"
+# A new suite git does not track yet still runs and does not trip the check.
+write_suite "$REPO/test_two.sh" two
+write_suite "$REPO/test_three.sh" three
+out=$(bash "$RUN_ALL" "$REPO" 2>&1)
+assert_status 0 "$?" "an untracked new suite runs without tripping the check"
+assert_contains "$out" "3 suites passed" "  and is counted"
+# Outside a work tree the runner says it could not cross-check.
+mkdir "$SCRATCH/nogit"
+write_suite "$SCRATCH/nogit/test_x.sh" x
+out=$(cd "$SCRATCH/nogit" && bash "$RUN_ALL" "$SCRATCH/nogit" 2>&1)
+assert_contains "$out" "not cross-checked" "outside a work tree it says the list was not checked"
+
+# --- tracked suites are matched by their literal names -------------------------------------
+ODD="$SCRATCH/odd"
+mkdir "$ODD"
+git -C "$ODD" init -q -b main
+write_suite "$ODD/test_a b.sh" spaced
+write_suite "$ODD/test_caf$(printf '\303\251').sh" accented
+git -C "$ODD" add -A
+out=$(bash "$RUN_ALL" "$ODD" 2>&1)
+assert_status 0 "$?" "tracked suites whose names hold a space or a non-ASCII letter pass"
+assert_contains "$out" "2 suites passed" "  and both are counted"
+assert_not_contains "$out" "did not run" "  and none is reported missing"
+printf 'not an index' >"$ODD/.git/index"
+out=$(bash "$RUN_ALL" "$ODD" 2>&1)
+assert_status 1 "$?" "a git failure listing the tracked suites fails the run"
+assert_contains "$out" "could not list" "  and says so"
+
+# --- an open, silent stdin does not hang a suite -------------------------------------------
+# A caller's stdin may be no terminal and never end (an agent's shell may
+# give a command a socket), and a fixture_failing stub reads its input to the
+# end. This shell holds the FIFO open and never writes to it; the command
+# does not inherit that end, so if this shell dies, its input ends.
+mkfifo "$SCRATCH/silent.in"
+exec 9<>"$SCRATCH/silent.in"
+# with_silent_stdin COMMAND...: run it, its output in OUT and its exit status
+# in ST. After five seconds its process group is killed, and ST says so.
+with_silent_stdin() {
+  local pid i=0
+  set -m
+  "$@" <"$SCRATCH/silent.in" >"$SCRATCH/silent.out" 2>&1 9>&- &
+  pid=$!
+  set +m
+  while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 50 ]; do
+    sleep 0.1
+    i=$((i + 1))
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -KILL -- "-$pid"
+    wait "$pid" 2>/dev/null
+    ST="none, still running after 5 seconds"
+  else
+    wait "$pid"
+    ST=$?
+  fi
+  OUT=$(cat "$SCRATCH/silent.out")
+}
+export FAILING_LIB="$TEST_DIR/lib/failing.sh" STUB="$SCRATCH/stdinstub"
+mkdir "$SCRATCH/stdin"
+suite "$SCRATCH/stdin/test_stub.sh" '. "$FAILING_LIB"' \
+  'fixture_failing "$STUB" git version 1 3' 'PATH="$STUB:$PATH" git version' \
+  'assert_status 3 "$?" "the stub failed"' 'assert_done'
+with_silent_stdin bash "$RUN_ALL" "$SCRATCH/stdin"
+assert_status 0 "$ST" "a run whose stdin is open and silent finishes"
+assert_contains "$OUT" "the stub failed" "  its suite's stub having failed as asked"
+rm -rf "$STUB"
+with_silent_stdin bash "$SCRATCH/stdin/test_stub.sh"
+assert_status 0 "$ST" "a suite run directly, its stdin open and silent, finishes"
+assert_contains "$OUT" "the stub failed" "  its stub having failed as asked"
+exec 9>&-
+
+# --- the real suite directory is cross-checked ---------------------------------------------
+gone=""
+while IFS= read -r -d '' t; do
+  case "$t" in */*) continue ;; esac
+  [ -f "$TEST_DIR/$t" ] || gone="$gone $t"
+done < <(git -C "$TEST_DIR" ls-files -z -- 'test_*.sh')
+assert_eq "" "$gone" "no suite git tracks beside this one is missing"
 
 # --- an interrupt ends the suites and removes the private directory ------------------------
 # The suite's EXIT trap takes two seconds, as a suite's that cleans its

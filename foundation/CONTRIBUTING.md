@@ -28,15 +28,8 @@ Subjects take the form `type(scope): subject`, with the types `feat`, `fix`, `do
 
 ## Tests
 
-Write the failing test first and see it fail for the reason you expect, then make it pass; not enforced. Suites are the `test_*.sh` files in `tests/`, and `tests/run-all.sh` runs them.
-
-## What is enforced
-
-| Enforcer | What it stops | When |
-|---|---|---|
-| `bin/check agents` | a `CLAUDE.md` other than the line `@AGENTS.md`; an `AGENTS.md` over 80 lines | when `bin/check` runs |
-| `tests/run-all.sh` | a suite that fails; no suite found; a suite git tracks that did not run | when it runs |
+Write the failing test first and see it fail for the reason you expect, then make it pass; not enforced.
 
 ## What is not enforced
 
-Everything else in this file and in [GOVERNANCE.md](GOVERNANCE.md). The repository has no CI and no git hooks yet, so `bin/check` and `tests/run-all.sh` run only when you run them.
+Everything in this file and in [GOVERNANCE.md](GOVERNANCE.md). The repository has no checks, CI or git hooks yet.

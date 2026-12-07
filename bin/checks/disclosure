@@ -22,12 +22,12 @@ set -u
 set -o pipefail
 export LC_ALL=C
 here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
-# shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/tree.sh
-. "$here/../../foundation/bin/lib/tree.sh"
-# shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/agents.sh
-. "$here/../../foundation/bin/lib/agents.sh"
-# shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/links.sh
-. "$here/../../foundation/bin/lib/links.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/tree.sh
+. "$here/../lib/tree.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/agents.sh
+. "$here/../lib/agents.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/links.sh
+. "$here/../lib/links.sh"
 
 src=$(tree_source)
 listing=$(tree_list "$src") || exit 2

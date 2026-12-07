@@ -10,8 +10,8 @@ set -u
 set -o pipefail
 export LC_ALL=C
 TEST_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
-# shellcheck source-path=SCRIPTDIR source=../foundation/tests/lib/assert.sh
-. "$TEST_DIR/../foundation/tests/lib/assert.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/assert.sh
+. "$TEST_DIR/lib/assert.sh"
 # shellcheck source-path=SCRIPTDIR source=fixtures/workspace.sh
 . "$TEST_DIR/fixtures/workspace.sh"
 
@@ -97,7 +97,7 @@ passes() {
 # --- a first run, of a target holding no bin/check ----------------------------
 fresh
 render_run
-assert_eq "no" "$([ -e "$ROOT/widget/bin/check" ] && echo yes || echo no)" "(the target holds no bin/check)"
+assert_eq "no" "$([ -e "$ROOT/widget/bin" ] && echo yes || echo no)" "(the target holds no bin/)"
 verify widget
 assert_status 0 "$ST" "a first run of a target holding no bin/check passes"
 SHA=$(git --git-dir="$O/repo.git" rev-parse -q --verify refs/verify/root 2>/dev/null)
