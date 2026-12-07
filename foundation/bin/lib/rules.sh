@@ -24,20 +24,43 @@
 #                              prose; exit 1 when it holds none, above 1
 #                              when TEXT cannot be read, never read as none.
 #   rules_claims SRC PREFIX... judge every `.md` file the tree.sh source SRC
-#                              lists, but those under a PREFIX: each line
-#                              `rules_lines claims` gives names a check or
-#                              says it is not enforced. One line out per
-#                              refusal; exit 0 when none, 1 on a refusal, 2
-#                              when SRC cannot be read. Sets RULES_FILES to
-#                              the number of files judged.
+#                              lists, but those under a PREFIX, by
+#                              rules_claims_file. One line out per refusal;
+#                              exit 0 when none, 1 on a refusal, 2 when SRC
+#                              cannot be read. Sets RULES_FILES to the
+#                              number of files judged.
+#   rules_claims_file SRC FILE PATHS
+#                              each line of FILE, read from SRC, that
+#                              `rules_lines claims` gives names a check
+#                              PATHS (the tree's paths, one a line) holds,
+#                              or says it is not enforced. One line out per
+#                              refusal; exit as rules_claims.
+#   rules_trace SRC FILE SOURCES
+#                              each line of FILE, read from SRC, that
+#                              `rules_lines trace` gives links one of
+#                              SOURCES, paths separated by spaces, inline or
+#                              by reference. One line out per refusal; exit
+#                              as rules_claims.
+#   rules_tooling SRC FILE PATHS
+#                              each code span, and each line of a fenced
+#                              block, in FILE, read from SRC, whose first
+#                              word starts with a tooling path names a path
+#                              PATHS holds, as a file or a directory,
+#                              whether or not its line says it is not
+#                              enforced. One line out per refusal; exit as
+#                              rules_claims.
 #
-# A line names a check when one of its code spans, or one of its relative
-# link targets, inline or by reference, starts with a path the tree holds,
-# as a file or a directory, under bin/, .githooks/, .claude/hooks/ or
-# .github/workflows/ (so `bin/check NAME` names one); it says it is not
+# The tooling paths, RULES_TOOLING, are bin/, tests/, .githooks/,
+# .claude/hooks/ and .github/workflows/: what names a check, and what a
+# produced repository ships none of (ruling 28). A line names a check when
+# one of its code spans, or one of its relative link targets, inline or by
+# reference, starts with a path the tree holds, as a file or a directory,
+# under a tooling path (so `bin/check NAME` names one); it says it is not
 # enforced when it holds "not enforced" or "unenforced", in any case. Source
 # tree.sh and links.sh first; the caller exports LC_ALL=C.
 # Each status a guard reads is its own, never the caller's pipefail.
+
+RULES_TOOLING='bin/ tests/ .githooks/ .claude/hooks/ .github/workflows/'
 
 RULES_CLAIMS_WORDS='must|required|never|refuse[sd]?|blocks?|blocked|rejects?|rejected|enforce[sd]?|prevents?|prevented'
 RULES_TRACE_WORDS="always|do not|don't|don’t"
@@ -107,7 +130,7 @@ rules_word() {
 }
 
 rules_claims() {
-  local src=$1 listing paths file hits targets nr text on refused=0
+  local src=$1 listing paths file refused=0
   shift
   RULES_FILES=0
   listing=$(tree_list "$src" "$@") || return 2
@@ -115,35 +138,144 @@ rules_claims() {
   while IFS= read -r file; do
     case "$file" in *.md) ;; *) continue ;; esac
     RULES_FILES=$((RULES_FILES + 1))
-    hits=$(set -o pipefail; tree_cat "$src" "$file" | rules_lines claims) || return 2
-    [ -n "$hits" ] || continue
-    # The file's links, read whole, since a reference's definition may sit on
-    # any line.
-    targets=$(set -o pipefail; tree_cat "$src" "$file" | links_targets) || return 2
-    while IFS='	' read -r nr text; do
-      rules__unenforced "$text"
-      case $? in
-        0) continue ;;
-        1) ;;
-        *) return 2 ;;
-      esac
-      on=$(links_on "$nr" "$targets") || return 2
-      rules__names_check "$file" "$text" "$paths" "$on"
-      case $? in
-        0) continue ;;
-        1) ;;
-        *) return 2 ;;
-      esac
-      printf '%s:%s: a rule line that names no check and does not say it is not enforced: %s\n' \
-        "$file" "$nr" "$text"
-      refused=1
-    done <<EOF
-$hits
-EOF
+    rules_claims_file "$src" "$file" "$paths"
+    case $? in
+      0) ;;
+      1) refused=1 ;;
+      *) return 2 ;;
+    esac
   done <<EOF
 $paths
 EOF
   return "$refused"
+}
+
+rules_claims_file() {
+  local src=$1 file=$2 paths=$3 hits targets nr text on refused=0
+  hits=$(set -o pipefail; tree_cat "$src" "$file" | rules_lines claims) || return 2
+  [ -n "$hits" ] || return 0
+  # The file's links, read whole, since a reference's definition may sit on
+  # any line.
+  targets=$(set -o pipefail; tree_cat "$src" "$file" | links_targets) || return 2
+  while IFS='	' read -r nr text; do
+    rules__unenforced "$text"
+    case $? in
+      0) continue ;;
+      1) ;;
+      *) return 2 ;;
+    esac
+    on=$(links_on "$nr" "$targets") || return 2
+    rules__names_check "$file" "$text" "$paths" "$on"
+    case $? in
+      0) continue ;;
+      1) ;;
+      *) return 2 ;;
+    esac
+    printf '%s:%s: a rule line that names no check and does not say it is not enforced: %s\n' \
+      "$file" "$nr" "$text"
+    refused=1
+  done <<EOF
+$hits
+EOF
+  return "$refused"
+}
+
+rules_trace() {
+  local src=$1 file=$2 sources=$3 hits targets nr text on refused=0
+  hits=$(set -o pipefail; tree_cat "$src" "$file" | rules_lines trace) || return 2
+  [ -n "$hits" ] || return 0
+  # The file's links, read whole, since a reference's definition may sit on
+  # any line.
+  targets=$(set -o pipefail; tree_cat "$src" "$file" | links_targets) || return 2
+  while IFS='	' read -r nr text; do
+    on=$(links_on "$nr" "$targets") || return 2
+    rules__sourced "$file" "$on" "$sources"
+    case $? in
+      0) continue ;;
+      1) ;;
+      *) return 2 ;;
+    esac
+    printf '%s:%s: a rule line that links none of %s: %s\n' "$file" "$nr" "$sources" "$text"
+    refused=1
+  done <<EOF
+$hits
+EOF
+  return "$refused"
+}
+
+rules_tooling() {
+  local src=$1 file=$2 paths=$3 words nr word refused=0
+  words=$(set -o pipefail; tree_cat "$src" "$file" | rules__code) || return 2
+  while IFS='	' read -r nr word; do
+    [ -n "$nr" ] || continue
+    rules__tooling "$word" || continue
+    links__holds "$paths" "${word%/}"
+    case $? in
+      0) continue ;;
+      1) ;;
+      *) return 2 ;;
+    esac
+    printf '%s:%s: %s names a tooling path the result does not hold\n' "$file" "$nr" "$word"
+    refused=1
+  done <<EOF
+$words
+EOF
+  return "$refused"
+}
+
+# rules__tooling WORD: WORD starts with a tooling path and goes on past it,
+# so `bin/` alone names nothing; exit 1 when it does not.
+rules__tooling() {
+  local p
+  for p in $RULES_TOOLING; do
+    case "$1" in "$p"?*) return 0 ;; esac
+  done
+  return 1
+}
+
+# rules__code: Markdown in; "NR<TAB>WORD" out for the first word of each
+# code span outside a fence, and of each line of a fenced block.
+rules__code() {
+  links_md '
+    {
+      k = md_block($0)
+      if (k == "front" || k == "code") next
+      if (k == "fence") {
+        if (split($0, w, " ") > 0) printf "%d\t%s\n", NR, w[1]
+        next
+      }
+      s = $0
+      while ((i = index(s, "`")) > 0) {
+        s = substr(s, i)
+        match(s, /^`+/)
+        n = RLENGTH
+        run = substr(s, 1, n)
+        j = index(substr(s, n + 1), run)
+        if (j == 0) { s = substr(s, n + 1); continue }
+        if (split(substr(s, n + 1, j - 1), w, " ") > 0) printf "%d\t%s\n", NR, w[1]
+        s = substr(s, n + j + n)
+      }
+    }'
+}
+
+# rules__sourced FILE TARGETS SOURCES: one of TARGETS, link targets in FILE
+# one a line, resolves to one of SOURCES; exit 1 when none does, 2 when a
+# target cannot be read.
+rules__sourced() {
+  local target resolved
+  while IFS= read -r target; do
+    [ -n "$target" ] || continue
+    resolved=$(links_resolve "$1" "$target")
+    case $? in
+      0) ;;
+      3) return 2 ;;
+      *) continue ;;
+    esac
+    case " $3 " in *" ${resolved%%#*} "*) return 0 ;; esac
+  done <<EOF
+$2
+EOF
+  return 1
 }
 
 # rules__unenforced LINE: LINE says it is not enforced; exit 1 when it does
@@ -178,10 +310,7 @@ ${resolved%%#*}"
 $4
 EOF
   while IFS= read -r cand; do
-    case "$cand" in
-      bin/?* | .githooks/?* | .claude/hooks/?* | .github/workflows/?*) ;;
-      *) continue ;;
-    esac
+    rules__tooling "$cand" || continue
     links__holds "$paths" "${cand%/}"
     case $? in
       0) return 0 ;;

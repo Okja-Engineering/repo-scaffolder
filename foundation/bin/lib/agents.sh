@@ -6,8 +6,13 @@
 #   agents_judge SOURCE MAX  print one line per refusal; exit 0 when both
 #                            hold, 1 on a refusal, 2 when SOURCE cannot be
 #                            read. Sets AGENTS_LINES to AGENTS.md's lines.
+#   agents_judge_run SOURCE MAX FILES
+#                            agents_judge when FILES, a run's files one a
+#                            line, holds CLAUDE.md or AGENTS.md, so the pair
+#                            is judged whenever either is a run file;
+#                            otherwise nothing out, exit 0.
 #
-# The product's `agents` check and the workspace's `disclosure` both call it.
+# Verify's rule 1 (AC39) and the workspace's `disclosure` both call it.
 # Each status a guard reads is its own, never the caller's pipefail.
 
 agents_judge() {
@@ -50,4 +55,11 @@ agents_judge() {
     *) return 2 ;;
   esac
   return "$refused"
+}
+
+agents_judge_run() {
+  case $'\n'"$3"$'\n' in
+    *$'\n'CLAUDE.md$'\n'* | *$'\n'AGENTS.md$'\n'*) agents_judge "$1" "$2" ;;
+    *) return 0 ;;
+  esac
 }

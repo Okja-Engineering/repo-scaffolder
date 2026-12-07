@@ -28,7 +28,7 @@ Subjects take the form `type(scope): subject`, with the types `feat`, `fix`, `do
 
 ## Tests
 
-Write the failing test first and see it fail for the reason you expect, then make it pass; not enforced. Suites are `tests/test_*.sh`, and `tests/run-all.sh` runs them.
+Write the failing test first and see it fail for the reason you expect, then make it pass; not enforced. Suites are the `test_*.sh` files in `tests/`, and `tests/run-all.sh` runs them.
 
 ## What is enforced
 

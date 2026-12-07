@@ -46,8 +46,8 @@ put() { # FILE LINE...: under the workspace R
 }
 
 # The fixture workspace, built once, on origin/main: bin/ask to bin/publish,
-# a schema holding what publish reads, a foundation whose produced check and
-# suites pass, and GOVERNANCE.md listing one decider. Then a public run of
+# a schema holding what publish reads, a foundation verify's rules pass, and
+# GOVERNANCE.md listing one decider. Then a public run of
 # widget, confirmed, rendered and verified.
 R="$SCRATCH/base"
 ws_fixture "$R"
@@ -65,9 +65,6 @@ cp -p "$WS_ROOT/bin/ask" "$WS_ROOT/bin/render" "$WS_ROOT/bin/verify" "$WS_ROOT/b
 mkdir -p "$R/shared" && mv "$SCRATCH/answers.tsv" "$R/shared/answers.tsv"
 put GOVERNANCE.md '# Governance' '' '## Deciders' '' '- A Decider' '' '## After' '' '- Not A Decider'
 put foundation/README.md.tmpl '# {{NAME}}' '' '{{DESCRIPTION}}'
-put foundation/bin/check '#!/bin/sh' 'exit 0'
-put foundation/tests/run-all.sh '#!/bin/sh' 'exit 0'
-chmod +x "$R/foundation/bin/check" "$R/foundation/tests/run-all.sh"
 (cd "$R" && bin/ask setup "TARGET_ROOT=$ROOT" >/dev/null && bin/ask questionnaire >/dev/null)
 fixture_commit "$R" "test: a fixture workspace to publish"
 git -C "$R" push -q origin main 2>/dev/null || assert_fail "the fixture is on origin/main"
