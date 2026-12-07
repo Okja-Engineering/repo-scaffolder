@@ -7,9 +7,8 @@
 # Sourcing it isolates git from the caller's configuration and environment,
 # and gives the suite failing.sh's fixture_failing.
 
-FIXTURE_FOUNDATION=$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 # shellcheck source-path=SCRIPTDIR source=failing.sh
-. "$FIXTURE_FOUNDATION/tests/lib/failing.sh"
+. "$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)/failing.sh"
 
 # Git in a fixture reads no global or system configuration, no per-user
 # file (the ignore and attributes files under XDG_CONFIG_HOME or HOME) and no
@@ -41,8 +40,8 @@ fixture__isolate
 # a bare remote at DIR-origin.git that main tracks. It holds what the
 # contracts need: chain docs whose status lines name a decider in
 # GOVERNANCE.md § Deciders (C1) under C2's names; one rule, skill and
-# subagent with C3 frontmatter; the product's bin/, when it has one (C4);
-# and CLAUDE.md importing a short AGENTS.md, so the product's checks pass it.
+# subagent with C3 frontmatter; and CLAUDE.md importing a short AGENTS.md,
+# so the agents rule passes it.
 fixture_repo() {
   local dir=$1
   mkdir -p "$dir" || return 1
@@ -64,9 +63,6 @@ fixture_repo() {
     'description: An example skill' '---' '' 'Steps.'
   fixture__put "$dir/.claude/agents/example.md" '---' 'name: example' \
     'description: An example subagent' 'tools: Read, Grep, Glob, Bash' '---' '' 'Instructions.'
-  if [ -d "$FIXTURE_FOUNDATION/bin" ]; then
-    cp -Rp "$FIXTURE_FOUNDATION/bin" "$dir/bin" || return 1
-  fi
 
   git -C "$dir" add -A || return 1
   git -C "$dir" commit -q -m 'Initial commit' || return 1

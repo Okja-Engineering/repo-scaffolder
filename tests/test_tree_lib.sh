@@ -3,6 +3,7 @@
 # working tree, the index or a commit, minus the prefixes its caller excludes.
 # Each source must see exactly its own state of the same repository.
 set -u
+set -o pipefail
 export LC_ALL=C
 TEST_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 # shellcheck source-path=SCRIPTDIR source=lib/assert.sh

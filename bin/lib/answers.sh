@@ -22,7 +22,7 @@
 # NUL byte, so the validator judges the bytes every reader gets. A `select`
 # value is exactly one of its listed values. `text`, `description`
 # and `list` are free text: no email address (decisions 109, 114), no
-# word from foundation/bin/lib/rules.sh's lists (decision 73) and no token
+# word from bin/lib/rules.sh's lists (decision 73) and no token
 # shape from bin/lib/secrets.sh (decision 234). A `list`
 # value is its items joined by `,`, each trimmed and none empty. A GitHub
 # login, in `owner`, `login-or-team` and `url`, is at most 39 characters,
@@ -171,10 +171,10 @@ ANSWERS_WS=$(CDPATH='' cd -- "$ANSWERS_LIB/../.." && pwd)
 # shellcheck source-path=SCRIPTDIR source=secrets.sh
 . "$ANSWERS_LIB/secrets.sh"
 # rules.sh reads Markdown through links.sh's subset.
-# shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/links.sh
-. "$ANSWERS_LIB/../../foundation/bin/lib/links.sh"
-# shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/rules.sh
-. "$ANSWERS_LIB/../../foundation/bin/lib/rules.sh"
+# shellcheck source-path=SCRIPTDIR source=links.sh
+. "$ANSWERS_LIB/links.sh"
+# shellcheck source-path=SCRIPTDIR source=rules.sh
+. "$ANSWERS_LIB/rules.sh"
 
 answers_schema_check() {
   H=$ANSWERS_HEADER T=" $ANSWERS_TYPES " L=${2:-$1} awk -F '\t' '
@@ -907,7 +907,7 @@ answers__free() {
   esac || return
   word=$(rules_word "$2")
   case $? in
-    0) answers__no "$1" "free text holds no rule word, and this holds \"$word\" (foundation/bin/lib/rules.sh)" ;;
+    0) answers__no "$1" "free text holds no rule word, and this holds \"$word\" (bin/lib/rules.sh)" ;;
     1) ;;
     *) answers__cannot "$1" "look for a rule word in the value" ;;
   esac || return

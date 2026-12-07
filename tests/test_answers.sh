@@ -7,10 +7,10 @@ set -u
 set -o pipefail
 export LC_ALL=C
 TEST_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
-# shellcheck source-path=SCRIPTDIR source=../foundation/tests/lib/assert.sh
-. "$TEST_DIR/../foundation/tests/lib/assert.sh"
-# shellcheck source-path=SCRIPTDIR source=../foundation/tests/lib/fixture.sh
-. "$TEST_DIR/../foundation/tests/lib/fixture.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/assert.sh
+. "$TEST_DIR/lib/assert.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/fixture.sh
+. "$TEST_DIR/lib/fixture.sh"
 # shellcheck source-path=SCRIPTDIR source=../bin/lib/answers.sh
 . "$TEST_DIR/../bin/lib/answers.sh"
 
@@ -568,8 +568,8 @@ assert_eq "/srv/widget" "$(answers_record "$SCRATCH/record.md" target)" "a key i
 # --- a read that fails, refused (decision 228) -------------------------------------
 # Each rule's input comes from a command whose status is read: a stub tool
 # failing one call (fixture_failing) is refused, never judged as an empty value.
-# shellcheck source-path=SCRIPTDIR source=../foundation/tests/lib/failing.sh
-. "$TEST_DIR/../foundation/tests/lib/failing.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/failing.sh
+. "$TEST_DIR/lib/failing.sh"
 k=0
 # under TOOL PATTERN NTH COMMAND...: COMMAND's output and status, OUT and ST,
 # with a stub TOOL failing as fixture_failing says. PATH is assigned in the

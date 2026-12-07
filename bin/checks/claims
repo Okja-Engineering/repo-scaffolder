@@ -2,20 +2,21 @@
 # Every rule line in the workspace's Markdown names a check or says it is not enforced
 # modes: tree staged range
 #
-# AC4: TAC13's rule over the workspace's own Markdown, through the product's
-# foundation/bin/lib/rules.sh, which holds the rule words and the heading
-# rule (decisions 173, 179). foundation/, docs/adr/, docs/work/ and
+# AC4: TAC13's rule over the workspace's own Markdown, through
+# bin/lib/rules.sh, which holds the rule words and the heading rule
+# (decisions 173, 179), and which verify's rule 2 also calls. foundation/,
+# docs/adr/, docs/work/ and
 # tests/fixtures/ are not judged.
 set -u
 set -o pipefail
 export LC_ALL=C
 here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
-# shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/tree.sh
-. "$here/../../foundation/bin/lib/tree.sh"
-# shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/links.sh
-. "$here/../../foundation/bin/lib/links.sh"
-# shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/rules.sh
-. "$here/../../foundation/bin/lib/rules.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/tree.sh
+. "$here/../lib/tree.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/links.sh
+. "$here/../lib/links.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/rules.sh
+. "$here/../lib/rules.sh"
 
 src=$(tree_source)
 rules_claims "$src" foundation/ docs/adr/ docs/work/ tests/fixtures/

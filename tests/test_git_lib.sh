@@ -6,8 +6,8 @@ set -u
 set -o pipefail
 export LC_ALL=C
 TEST_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
-# shellcheck source-path=SCRIPTDIR source=../foundation/tests/lib/assert.sh
-. "$TEST_DIR/../foundation/tests/lib/assert.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/assert.sh
+. "$TEST_DIR/lib/assert.sh"
 # shellcheck source-path=SCRIPTDIR source=../bin/lib/git.sh
 . "$TEST_DIR/../bin/lib/git.sh"
 # shellcheck source-path=SCRIPTDIR source=../bin/lib/render.sh

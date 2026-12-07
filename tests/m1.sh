@@ -9,19 +9,19 @@
 # bin/render, and asserts on the target: the document set is present;
 # README.md is `# NAME`, then DESCRIPTION; LICENSE is the Apache-2.0 text
 # for apache-2.0, `Copyright HOLDER. All rights reserved.` for none;
-# GOVERNANCE.md lists each DECIDERS item; CODE_OF_CONDUCT.md gives COC_CONTACT.
-# Then it runs bin/verify, the clone command it prints, with <dir> a new
-# path, and bin/setup in the clone, and asserts: the clone's HEAD is on main
-# at the SHA verify.md records, its work tree is byte-equal to the target,
-# and its bin/check and tests/run-all.sh pass. It judges HEAD, so commit
+# GOVERNANCE.md lists each DECIDERS item; CODE_OF_CONDUCT.md gives
+# COC_CONTACT; and the target holds no bin/, tests/ or .githooks/. Then it
+# runs bin/verify and the clone command it prints, with <dir> a new path,
+# and asserts: the clone's HEAD is on main at the SHA verify.md records, and
+# its work tree is byte-equal to the target. It judges HEAD, so commit
 # before running it.
 set -u
 set -o pipefail
 export LC_ALL=C
 TEST_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 WS=$(CDPATH='' cd -- "$TEST_DIR/.." && pwd)
-# shellcheck source-path=SCRIPTDIR source=../foundation/tests/lib/assert.sh
-. "$TEST_DIR/../foundation/tests/lib/assert.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/assert.sh
+. "$TEST_DIR/lib/assert.sh"
 # shellcheck source-path=SCRIPTDIR source=../bin/lib/answers.sh
 . "$TEST_DIR/../bin/lib/answers.sh"
 
@@ -87,6 +87,10 @@ m1() {
   for doc in $DOCUMENTS; do
     assert_eq yes "$([ -f "$target/$doc" ] && echo yes)" "$name: $doc is present"
   done
+  # A produced repository ships no checks, suites or hooks (ruling 28).
+  for tooling in bin tests .githooks; do
+    assert_eq no "$([ -e "$target/$tooling" ] && echo yes || echo no)" "$name: the target holds no $tooling/"
+  done
   assert_eq "# $name
 
 $(value "$fixture" DESCRIPTION)" "$(head -n 3 "$target/README.md")" "$name: README.md is # NAME, then DESCRIPTION"
@@ -116,7 +120,7 @@ $(value "$fixture" DESCRIPTION)" "$(head -n 3 "$target/README.md")" "$name: READ
 }
 
 # clone NAME TARGET: bin/verify NAME, then the clone command it prints, with
-# <dir> a new path, and bin/setup in the clone.
+# <dir> a new path.
 clone() {
   local name=$1 target=$2 dir="$SCRATCH/clones/$1" cmd sha
   run "bin/verify $name" bin/verify "$name" || return
@@ -124,12 +128,9 @@ clone() {
   sha=$(awk 'index($0, "sha: ") == 1 { print substr($0, 6); exit }' "$WT/stages/03-verify/output/$name/verify.md")
   mkdir -p "$SCRATCH/clones"
   run "$name: the clone command" bash -c "${cmd//<dir>/\"$dir\"}" || return
-  run "$name: bin/setup in the clone" "$dir/bin/setup" || return
   assert_eq "refs/heads/main $sha" "$(git -C "$dir" symbolic-ref HEAD) $(git -C "$dir" rev-parse HEAD)" \
     "$name: the clone's HEAD is on main at the recorded SHA"
   assert_eq "" "$(diff -r -x .git "$target" "$dir" 2>&1)" "$name: the clone's work tree is byte-equal to the target"
-  run "$name: bin/check in the clone" "$dir/bin/check"
-  run "$name: tests/run-all.sh in the clone" "$dir/tests/run-all.sh"
 }
 
 if [ "$#" = 0 ]; then

@@ -4,9 +4,10 @@
 #
 # AC4: TAC12's rule over the workspace's agent files, AGENTS.md, CLAUDE.md,
 # CONTEXT.md and each stage's contract: a line holding a rule word of
-# foundation/bin/lib/rules.sh's `trace` list links docs/workflow.md,
-# CONTRIBUTING.md or GOVERNANCE.md; every relative link and anchor resolves,
-# through foundation/bin/lib/links.sh; and each deny entry in
+# bin/lib/rules.sh's `trace` list links docs/workflow.md, CONTRIBUTING.md or
+# GOVERNANCE.md, judged by rules_trace, which verify's rule 3 also calls;
+# every relative link and anchor resolves, through bin/lib/links.sh; and
+# each deny entry in
 # .claude/settings.json appears in CONTRIBUTING.md § Agent guards. The
 # agent files are the top level's and stages/*/CONTEXT.md, so none lies
 # under foundation/, docs/adr/, docs/work/ or tests/fixtures/.
@@ -14,12 +15,12 @@ set -u
 set -o pipefail
 export LC_ALL=C
 here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
-# shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/tree.sh
-. "$here/../../foundation/bin/lib/tree.sh"
-# shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/links.sh
-. "$here/../../foundation/bin/lib/links.sh"
-# shellcheck source-path=SCRIPTDIR source=../../foundation/bin/lib/rules.sh
-. "$here/../../foundation/bin/lib/rules.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/tree.sh
+. "$here/../lib/tree.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/links.sh
+. "$here/../lib/links.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/rules.sh
+. "$here/../lib/rules.sh"
 
 SOURCES='docs/workflow.md CONTRIBUTING.md GOVERNANCE.md'
 src=$(tree_source)
@@ -31,41 +32,15 @@ agents=$(printf '%s\n' "$paths" | awk '
 refused=0
 files=0
 
-# sourced FILE TARGETS: one of TARGETS, link targets in FILE one a line, is
-# one of SOURCES. The check cannot run when a target cannot be read.
-sourced() {
-  local target resolved
-  while IFS= read -r target; do
-    [ -n "$target" ] || continue
-    resolved=$(links_resolve "$1" "$target")
-    case $? in
-      0) ;;
-      3) exit 2 ;;
-      *) continue ;;
-    esac
-    case " $SOURCES " in *" ${resolved%%#*} "*) return 0 ;; esac
-  done <<EOF
-$2
-EOF
-  return 1
-}
-
 while IFS= read -r file; do
   [ -n "$file" ] || continue
   files=$((files + 1))
-  hits=$(tree_cat "$src" "$file" | rules_lines trace) || exit 2
-  # The file's links, read whole, since a reference's definition may sit on
-  # any line.
-  targets=$(tree_cat "$src" "$file" | links_targets) || exit 2
-  while IFS='	' read -r nr text; do
-    [ -n "$nr" ] || continue
-    on=$(links_on "$nr" "$targets") || exit 2
-    sourced "$file" "$on" && continue
-    printf '%s:%s: a rule line that links none of %s: %s\n' "$file" "$nr" "$SOURCES" "$text"
-    refused=1
-  done <<EOF
-$hits
-EOF
+  rules_trace "$src" "$file" "$SOURCES"
+  case $? in
+    0) ;;
+    1) refused=1 ;;
+    *) exit 2 ;;
+  esac
   links_judge "$src" "$file" "$paths"
   case $? in
     0) ;;

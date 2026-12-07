@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run every workspace suite in this directory, or in the directory given, at
-# most RUN_ALL_JOBS at a time (decision 233), and report through the
-# product's runner library.
+# most RUN_ALL_JOBS at a time (decision 233), and report through the runner
+# library in tests/lib/runner.sh.
 #
 # RUN_ALL_JOBS, a whole number above 0, its leading zeros dropped, defaults
 # to the CPU count: getconf's, else sysctl's, else 2. Each suite's output,
@@ -17,8 +17,8 @@ set -u
 set -o pipefail
 export LC_ALL=C
 here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
-# shellcheck source-path=SCRIPTDIR source=../foundation/tests/lib/runner.sh
-. "$here/../foundation/tests/lib/runner.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/runner.sh
+. "$here/lib/runner.sh"
 
 dir=${1:-$here}
 runner_dir "$dir" || exit 1

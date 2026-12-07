@@ -9,16 +9,20 @@ set -u
 set -o pipefail
 export LC_ALL=C
 TEST_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
-# shellcheck source-path=SCRIPTDIR source=../foundation/tests/lib/assert.sh
-. "$TEST_DIR/../foundation/tests/lib/assert.sh"
-# shellcheck source-path=SCRIPTDIR source=../foundation/tests/lib/fixture.sh
-. "$TEST_DIR/../foundation/tests/lib/fixture.sh"
-# shellcheck source-path=SCRIPTDIR source=../foundation/bin/lib/tree.sh
-. "$TEST_DIR/../foundation/bin/lib/tree.sh"
-# shellcheck source-path=SCRIPTDIR source=../foundation/bin/lib/links.sh
-. "$TEST_DIR/../foundation/bin/lib/links.sh"
-# shellcheck source-path=SCRIPTDIR source=../foundation/bin/lib/rules.sh
-. "$TEST_DIR/../foundation/bin/lib/rules.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/assert.sh
+. "$TEST_DIR/lib/assert.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/fixture.sh
+. "$TEST_DIR/lib/fixture.sh"
+# shellcheck source-path=SCRIPTDIR source=../bin/lib/tree.sh
+. "$TEST_DIR/../bin/lib/tree.sh"
+# shellcheck source-path=SCRIPTDIR source=../bin/lib/links.sh
+. "$TEST_DIR/../bin/lib/links.sh"
+# shellcheck source-path=SCRIPTDIR source=../bin/lib/rules.sh
+. "$TEST_DIR/../bin/lib/rules.sh"
+# shellcheck source-path=SCRIPTDIR source=../bin/lib/agents.sh
+. "$TEST_DIR/../bin/lib/agents.sh"
+# shellcheck source-path=SCRIPTDIR source=../bin/lib/judge.sh
+. "$TEST_DIR/../bin/lib/judge.sh"
 # shellcheck source-path=SCRIPTDIR source=../bin/lib/answers.sh
 . "$TEST_DIR/../bin/lib/answers.sh"
 # shellcheck source-path=SCRIPTDIR source=../bin/lib/discard.sh
@@ -121,6 +125,13 @@ assert_status 0 "$?" "rules.sh: (a claim not enforced is not judged)"
 fixture_failing "$SCRATCH/trstub" tr '\[:upper:\] \[:lower:\]' 1
 (cd "$R" && PATH="$SCRATCH/trstub:$PATH" && rules_claims worktree >/dev/null)
 assert_status 2 "$?" "rules.sh: a claim whose case cannot be folded cannot be judged"
+# judge.sh: a run's Markdown read through tree_cat, whose cat fails, then
+# judged by the rules in turn.
+(cd "$R" && judge_result worktree RULE.md >/dev/null)
+assert_status 0 "$?" "judge.sh: (the run's file passes every rule)"
+fixture_failing "$SCRATCH/catstub3" cat '*/RULE.md' 1
+(cd "$R" && PATH="$SCRATCH/catstub3:$PATH" && judge_result worktree RULE.md >/dev/null)
+assert_status 2 "$?" "judge.sh: a run's file whose read fails cannot be judged"
 
 # discard.sh: render.md's record, read before a target is judged.
 mkdir -p "$SCRATCH/root/widget" "$SCRATCH/out"

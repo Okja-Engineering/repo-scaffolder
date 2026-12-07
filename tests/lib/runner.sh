@@ -1,11 +1,11 @@
 # shellcheck shell=bash
-# The suite runner, given a directory: run every `test_*.sh` directly in it
-# and fail if any fails, if none ran, or if git tracks a suite there that did
-# not run. Fixtures live in subdirectories, so they are not picked up.
+# The suite runner's judgements, given a directory whose `test_*.sh` its
+# caller, tests/run-all.sh, runs: fail if any failed, if none ran, or if git
+# tracks a suite there that did not run. Fixtures live in subdirectories, so
+# they are not picked up.
 #
-# usage: . runner.sh; runner_main DIR
-# A caller (a run-all.sh) exports LC_ALL=C first. A caller that runs the
-# suites itself checks DIR with runner_dir, then reports with runner_finish.
+# usage: . runner.sh; the caller exports LC_ALL=C first, checks DIR with
+# runner_dir, runs the suites, then reports with runner_finish.
 #
 #   runner_dir DIR       exit 0 when DIR is a directory; else say so, exit 1
 #   runner_finish DIR RAN FAILED NAMES
@@ -17,27 +17,6 @@ runner_dir() {
   [ -d "$1" ] && return 0
   printf 'run-all: not a directory: %s\n' "$1" >&2
   return 1
-}
-
-runner_main() {
-  local dir=$1 suite ran=0 failed=0 failed_names=""
-
-  runner_dir "$dir" || return 1
-
-  for suite in "$dir"/test_*.sh; do
-    [ -f "$suite" ] || continue
-    ran=$((ran + 1))
-    printf '\n=== %s\n' "$suite"
-    if bash "$suite"; then
-      printf 'PASS %s\n' "$suite"
-    else
-      printf 'FAIL %s\n' "$suite"
-      failed=$((failed + 1))
-      failed_names="$failed_names $suite"
-    fi
-  done
-  printf '\n'
-  runner_finish "$dir" "$ran" "$failed" "$failed_names"
 }
 
 runner_finish() {

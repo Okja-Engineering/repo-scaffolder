@@ -33,13 +33,13 @@ done
 scratch=$(mktemp -d "$gitdir/pre-push.$$.XXXXXX") || exit 2
 trap 'rm -rf "$scratch"' EXIT
 
-# HEAD's committed bin/ and foundation/bin/, through a private index.
+# HEAD's committed bin/, through a private index.
 git rev-parse -q --verify 'HEAD^{commit}' >/dev/null || {
   printf 'pre-push needs a checked-out commit to take its checks from\n' >&2
   exit 2
 }
 GIT_INDEX_FILE="$scratch/index" git read-tree HEAD &&
-  GIT_INDEX_FILE="$scratch/index" git ls-files -z -- bin foundation/bin |
+  GIT_INDEX_FILE="$scratch/index" git ls-files -z -- bin |
   GIT_INDEX_FILE="$scratch/index" git checkout-index -z --stdin --prefix="$scratch/head/" &&
   [ -x "$scratch/head/bin/check" ] || {
   printf 'pre-push: HEAD has no committed bin/check to judge the push with\n' >&2

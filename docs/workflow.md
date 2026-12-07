@@ -14,7 +14,7 @@ A run creates one repository. It goes through four stages in order, each a folde
 |---|---|---|---|
 | 01-ask | the agent drafts the answers; `bin/ask` writes them | the operator confirms the answers, and approves removing the target before a redo | S2 |
 | 02-render | `bin/render` writes the produced files into the target | only before removing a target: a render's, to replace it, or one a killed render left | S2 |
-| 03-verify | `bin/verify` runs the produced repository's checks, then makes its first commit | only before a target is removed | B |
+| 03-verify | `bin/verify` judges the result by the workspace's rules, then makes its first commit | only before a target is removed | B |
 | 04-publish | `bin/publish` creates the repository on GitHub and pushes it | a listed decider approves the plan line | C |
 
 In a stage, an agent loads its `CONTEXT.md` and only the files its `## Inputs` table names. Scripts do every write. The agent drafts, presents each checkpoint and explains failures; the operator and the deciders make the calls. A checkpoint's call itself is not enforced: a script cannot tell who made it, or whether the operator said yes. The scripts of the built stages hold each route a checkpoint gates, as each stage's section below says; a stage not yet built holds none.
@@ -55,24 +55,31 @@ A rendered run renders again only with `bin/render NAME --replace`, after the wo
 
 ## 03-verify: the first commit
 
-`bin/verify NAME` judges a rendered run's target and makes the produced repository's first commit. Under the hermetic git of `bin/lib/git.sh`, it walks the target `render.md` names against `render.md`'s file list, with no git, and builds its fingerprint in a private repository, as `bin/render` does, refusing a target unlike its render, an entry named `.git` in it included, before any produced code runs. It then copies the target into a fresh `judge/`, gives `judge/` its own `.git` holding the file list in its index, and runs the produced repository's own `bin/check --staged` and `tests/run-all.sh` there, so produced code runs in `judge/` alone, not in the target or the workspace.
+`bin/verify NAME` judges a rendered run's target and makes the produced repository's first commit, and runs no produced code. Under the hermetic git of `bin/lib/git.sh`, it walks the target `render.md` names against `render.md`'s file list, with no git, and fingerprints it once, as `bin/render` does, refusing a target unlike its render, an entry named `.git` in it included. It then judges the result from outside, with the workspace's own libraries, through `bin/lib/judge.sh`. Each rule judges the run's files, and reads the result for what they name:
 
-A first run, one whose `verify.md` records no SHA, whose check and suites both pass makes `repo.git` afresh: a bare repository whose `receive.hideRefs` is `refs/verify`, so a push to it can neither move nor delete that ref. `bin/verify` fingerprints the target into it again, refusing a target that changed while it ran, commits that tree with the message `Initial commit`, authored and committed as the run's `COMMIT_IDENTITY`, checks the commit's identity and tree, and only then points `refs/verify/root` at it. A rerun after a pass judges the target and runs the produced checks again, and commits nothing. Each run appends its result to `stages/03-verify/output/NAME/verify.md`: a pass with its SHA and tree, or a failure, each with the commands' exit codes and output. `judge/`, and on a first run `repo.git`, left by an earlier run are removed first through the removal helper of `bin/lib/discard.sh`.
+- rule 1: when `CLAUDE.md` or `AGENTS.md` is a run file, `CLAUDE.md` is exactly `@AGENTS.md` and `AGENTS.md` is at most 80 lines;
+- rule 2: each Markdown line holding a `claims` rule word, outside code and headings, names a check, a path the result holds under a tooling path, or says it is not enforced;
+- rule 3: each line of `AGENTS.md` or `CLAUDE.md` holding a `trace` rule word links `CONTRIBUTING.md`, `GOVERNANCE.md` or one of `docs/01-intent.md` to `docs/04-plan.md`;
+- rule 4: every relative link and anchor in the run's Markdown resolves;
+- rule 6: each code span, and each line of a fenced block, in the run's Markdown that starts with a tooling path names a path the result holds, whether or not its line says it is not enforced.
+
+The tooling paths are `bin/`, `tests/`, `.githooks/`, `.claude/hooks/` and `.github/workflows/`, one list in `bin/lib/rules.sh`. Rule 5 lands with the document set.
+
+A first run, one whose `verify.md` records no SHA, fingerprints the target into a fresh bare repository whose `receive.hideRefs` is `refs/verify`, so a push to it can neither move nor delete that ref; commits that tree with the message `Initial commit`, authored and committed as the run's `COMMIT_IDENTITY`; checks the commit's identity and tree; and judges that commit. Only when every rule passes does `bin/verify` make that repository `repo.git`, with `refs/verify/root` at the commit, removing a `repo.git` an earlier run left through the removal helper of `bin/lib/discard.sh`. A rerun after a pass judges the commit `verify.md` records, once the target matches its tree, and commits nothing. Each run appends its result to `stages/03-verify/output/NAME/verify.md`: a pass with its SHA and tree, or a failure, each with every rule's verdict, each refusal under its rule, and the run's files it judged.
 
 `COMMIT_IDENTITY` is a setup field of the form `Name <address>`, its address at `users.noreply.github.com` or ending `.invalid`, with the default `OWNER <OWNER@users.noreply.github.com>`; `bin/ask` and `bin/verify` refuse any other form.
 
-On a pass, `bin/verify` prints the clone command, `mkdir <dir> && git init --template= --object-format=sha1 -b main <dir> && …  && git -C <dir> checkout -B main <SHA>`, for `<dir>` a new path the operator chooses outside the target. The operator runs it, then `bin/setup` in `<dir>`, for a working repository. Its `mkdir` fails on an existing entry, so it writes only the directory it makes; it makes no remote, so nothing done in the clone writes `repo.git`, which stays verify's record; and it checks out the recorded SHA on `main`.
+On a pass, `bin/verify` prints the clone command, `mkdir <dir> && git init --template= --object-format=sha1 -b main <dir> && …  && git -C <dir> checkout -B main <SHA>`, for `<dir>` a new path the operator chooses outside the target. The operator runs it for a working repository. Its `mkdir` fails on an existing entry, so it writes only the directory it makes; it makes no remote, so nothing done in the clone writes `repo.git`, which stays verify's record; and it checks out the recorded SHA on `main`.
 
 ### When verify fails
 
 `bin/verify` stops at its first failure, and the agent explains it and routes it:
 
 - A target unlike its render, a file in it edited, added or removed, or a `.git` in it: the operator first says yes to "remove <that target>", in those words, and only then does the agent run `bin/render NAME --replace --remove "<that target>"`, then `bin/verify` again; without the yes the target is left alone. Whether the operator said yes is not enforced.
-- A produced check or suite failing, which `verify.md` records with its output: the fix goes in the workspace's foundation, merged by its own pull request like any other change; then stage 02 renders afresh with `--replace --remove`, as above, and `bin/verify` runs again. Editing the target by hand instead is what `bin/verify` refuses, as a target unlike its render.
+- A rule refusing the result, which `verify.md` records with each rule's verdict: the fix goes in the workspace's foundation, merged by its own pull request like any other change; then stage 02 renders afresh with `--replace --remove`, as above, and `bin/verify` runs again. Editing the target by hand instead is what `bin/verify` refuses, as a target unlike its render.
 - An answer `bin/verify` refuses, a `COMMIT_IDENTITY` missing or of another form: stage 01's `bin/ask run NAME --redo`, then confirm and render again.
 - A git older than 2.36: install a newer one, then run `bin/verify` again.
-- "target changed while verify ran": run `bin/verify` again, which judges the target against its render as usual.
-- A `judge/` or `repo.git` `bin/verify` cannot remove, which it names: the operator removes it, then runs `bin/verify` again.
+- A `repo.git` `bin/verify` cannot remove, which it names: the operator removes it, then runs `bin/verify` again.
 
 ## 04-publish: the repository on GitHub
 
@@ -89,4 +96,4 @@ A free-text answer, a `text`, `description` or `list` value, holding a common to
 
 ## The target
 
-A run renders into `<TARGET_ROOT>/<NAME>`, outside the workspace, and the target is never edited by hand: `bin/verify` refuses a target unlike its render. The target holds the produced repository's documents: `README.md`, `LICENSE`, `CONTRIBUTING.md`, `GOVERNANCE.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `AGENTS.md` and `CLAUDE.md`, and the ADR and RFC process in `docs/adr/`, `docs/rfcs/` and `docs/templates/`, beside its scripts and suites; `tests/m1.sh` renders the fixtures in `tests/answers/`, one public and one private, checks the documents are there, then verifies each, runs the clone command `bin/verify` prints and `bin/setup` in the clone, and runs the clone's `bin/check` and `tests/run-all.sh`.
+A run renders into `<TARGET_ROOT>/<NAME>`, outside the workspace, and the target is never edited by hand: `bin/verify` refuses a target unlike its render. The target holds the produced repository's documents: `README.md`, `LICENSE`, `CONTRIBUTING.md`, `GOVERNANCE.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `AGENTS.md` and `CLAUDE.md`, and the ADR and RFC process in `docs/adr/`, `docs/rfcs/` and `docs/templates/`, and no `bin/`, `tests/` or `.githooks/`, since a produced repository ships no checks, suites or hooks; `tests/m1.sh` renders the fixtures in `tests/answers/`, one public and one private, checks the documents are there and those folders are not, then verifies each and runs the clone command `bin/verify` prints, checking the clone is the target.

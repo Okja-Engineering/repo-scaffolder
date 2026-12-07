@@ -3,6 +3,7 @@
 # the contracts C1-C4 need, and a mutation that changes nothing is reported
 # rather than leaving a test that proves nothing.
 set -u
+set -o pipefail
 export LC_ALL=C
 TEST_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 # shellcheck source-path=SCRIPTDIR source=lib/assert.sh
@@ -39,20 +40,8 @@ assert_eq "origin/main" "$(git -C "$R" rev-parse --abbrev-ref '@{upstream}' 2>&1
 assert_eq "$(git -C "$R" rev-parse HEAD)" "$(git -C "$R" rev-parse origin/main)" \
   "origin/main is at HEAD"
 assert_eq "" "$(git -C "$R" status --porcelain)" "the fixture's working tree is clean"
-if [ -d "$FIXTURE_FOUNDATION/bin" ]; then
-  diff -r "$FIXTURE_FOUNDATION/bin" "$R/bin" >/dev/null 2>&1
-  assert_status 0 "$?" "the fixture carries the product's bin/"
-else
-  assert_eq "absent" "$([ -e "$R/bin" ] && echo present || echo absent)" \
-    "with no product bin/ yet, the fixture has none"
-fi
-
-# --- the product's checks pass the fixture as built -------------------------
+assert_eq "absent" "$([ -e "$R/bin" ] && echo present || echo absent)" "the fixture holds no bin/"
 assert_eq "@AGENTS.md" "$(cat "$R/CLAUDE.md")" "CLAUDE.md imports AGENTS.md"
-if [ -x "$R/bin/check" ]; then
-  (cd "$R" && bin/check >/dev/null 2>&1)
-  assert_status 0 "$?" "bin/check passes the fixture"
-fi
 
 # --- the caller's git configuration does not leak in -----------------------
 assert_eq "/dev/null" "${GIT_CONFIG_GLOBAL:-}" "global git configuration is ignored"
