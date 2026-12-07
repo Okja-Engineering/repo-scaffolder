@@ -10,7 +10,7 @@ Start from [CONTEXT.md](CONTEXT.md), which routes a request to its stage. In a s
 
 - `foundation/` is the product, everything a produced repository gets; the rest is the workspace ([README.md](README.md#layout)).
 - Write the failing test first and see it fail ([CONTRIBUTING.md](CONTRIBUTING.md#tests)).
-- Before you push, run `bin/check`, `tests/run-all.sh` and `foundation/tests/run-all.sh` ([CONTRIBUTING.md](CONTRIBUTING.md#checks)).
+- Before you push, run `bin/check` and `tests/run-all.sh` ([CONTRIBUTING.md](CONTRIBUTING.md#checks)).
 - Commit subjects and tool credit: [CONTRIBUTING.md](CONTRIBUTING.md#commits).
 
 ## Reserved decisions

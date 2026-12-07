@@ -188,7 +188,7 @@ outputs_of() {
   }'
 }
 
-# --- AC1, the product's rule -------------------------------------------------
+# --- AC1, the rule verify's rule 1 judges a produced repository by ------------
 agents_judge "$src" 80
 case $? in
   0) ;;
